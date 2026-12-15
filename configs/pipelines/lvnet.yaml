@@ -1,0 +1,15 @@
+# LVNet (Park et al., EACL 2026), pipelines/lvnet. Setup: adapters/lvnet/README.md.
+#
+# MODEL CHANGE, asked for by the project owner (2026-12-15): every model call goes to
+# qwen_local instead of upstream's gpt-4o (keyframe selection, captions, answer).
+# Results are an LVNet variant, not a reproduction of the paper's numbers.
+adapter: lvnet
+models:
+  llm: qwen_local          # upstream: gpt-4o
+params:
+  num_frames: 900          # upstream: frames_900 per EgoSchema video
+  frames_dir: cache/frames # frame cache, relative to pipelines/lvnet
+  checkpoint: checkpoints/clippy_5k.pt
+  num_kf: 12               # upstream scripts/create_caption.sh --num-kf 12, eval_ES.sh --per-vid-captions 12
+  vlm_temp: 0              # upstream scripts/create_caption.sh --temp 0
+  llm_temp: 0.0            # upstream scripts/eval_ES.sh --temperature 0.0

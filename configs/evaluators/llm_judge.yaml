@@ -1,0 +1,18 @@
+# A chat model judges the prediction against the answer.
+# Pick the model here or per command: --evaluator llm_judge@<model profile>.
+# PLACEHOLDER PROMPT: replace it with the judging prompt you decide on.
+type: llm_judge
+model: gpt4o
+question_types: [open_ended]
+params:
+  max_score: 1        # the judge's top score; scores are divided by it
+  workers: 4          # questions judged at once
+  prompt: |
+    You are grading an answer to a question about a video.
+
+    Question: {question}
+    Correct answer: {answer}
+    Predicted answer: {prediction}
+
+    Is the predicted answer correct? Reply with only a JSON object:
+    {"score": 1 if correct else 0, "reason": "<one sentence>"}

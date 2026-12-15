@@ -1,0 +1,16 @@
+# Copy to configs/pipelines/<pipeline>.yaml. Tracked: no secrets, no machine paths.
+#
+# adapter:     folder in adapters/ (default: the pipeline's name)
+# environment: leave out to use environments.<pipeline> from config.yaml;
+#              "runner" runs the adapter with ise-vqa's own Python (tests only)
+# models:      role -> model profile name from config.yaml; the adapter gets
+#              the full profile with job.model("<role>")
+# params:      passed to the adapter as they are. Use the pipeline's own
+#              defaults or the values from its paper.
+
+adapter: my_pipeline
+models:
+  llm: gpt4o
+params:
+  num_frames: 32
+  max_new_tokens: 512

@@ -1,0 +1,6 @@
+# Multiple choice: the predicted option index equals the answer.
+# Open-ended: the prediction equals the answer (or one of the accepted answers).
+type: exact_match
+question_types: [multiple_choice, open_ended]
+params:
+  normalize: true   # case-fold, collapse whitespace, strip punctuation at the ends

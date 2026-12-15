@@ -1,0 +1,7 @@
+# Test pipeline: answers without a model. Runs in the runner's own environment.
+adapter: dummy
+environment: runner
+params:
+  strategy: random     # first | random
+  seed: 0
+  open_answer: dummy

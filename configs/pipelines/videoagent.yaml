@@ -1,0 +1,10 @@
+# VideoAgent (Fan et al., ECCV 2024), pipelines/videoagent.
+# Setup: adapters/videoagent/README.md. Linux only; run with one worker.
+adapter: videoagent
+models:
+  azure_llm: azure_gpt4o   # multiple choice: upstream calls Azure deployment gpt-4o-2024-05-13
+  openai: openai           # text-embedding-3-large, gpt-4 (open-ended), gpt-4v (if vqa_tool: gpt-4v)
+params:
+  use_reid: true           # upstream default (config/default.yaml)
+  vqa_tool: videollava     # upstream default: videollava | gpt-4v
+  memory_dir: preprocess   # video memory, relative to pipelines/videoagent (upstream: preprocess)

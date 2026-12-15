@@ -1,0 +1,136 @@
+"""The VideoAgent adapter against stand-ins for upstream inference.py and main.py."""
+
+import importlib.util
+import json
+import os
+import sys
+import textwrap
+
+import pytest
+
+from conftest import REPO
+
+sys.path.insert(0, str(REPO / "adapters"))
+import adapter_kit as kit  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("videoagent_adapter", REPO / "adapters" / "videoagent" / "adapter.py")
+videoagent = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(videoagent)
+
+# Stand-in for upstream: same function signatures; answers are chosen by the question text.
+FAKE_INFERENCE = textwrap.dedent('''
+    import os, sys, io
+    os.environ["AZURE_OPENAI_ENDPOINT"] = "YOUR_AZURE_OPENAI_ENDPOINT"
+    os.environ["AZURE_OPENAI_API_KEY"] = "YOUR_AZURE_OPENAI_API_KEY"
+    calls = []
+    REPLIES = {"plain": "2\\n", "labelled": "3: because\\n", "vague": "I think 1\\n", "none": None}
+
+    def preprocess(video_path_list, base_dir="preprocess", show_tracking=False):
+        calls.append(("preprocess", list(video_path_list), base_dir))
+
+    def ReActAgent(video_path, question, base_dir="preprocess", vqa_tool="videollava", use_reid=True, openai_api_key="k"):
+        calls.append(("agent", video_path, question, base_dir, os.environ["AZURE_OPENAI_ENDPOINT"], openai_api_key))
+        if question.startswith("crash"):
+            sys.stdout = io.StringIO()
+            print("Thought: partial log")
+            raise ValueError("agent failed")
+        return REPLIES[question.split("\\n")[0]], "Thought: ...\\nFinal Answer: x\\n"
+''')
+FAKE_MAIN = textwrap.dedent('''
+    def ReActAgent(video_path, question, base_dir="preprocess", vqa_tool="videollava", use_reid=True, openai_api_key="k"):
+        return "A red cup.\\n", "Final Answer: A red cup.\\n"
+''')
+
+MODELS = {
+    "azure_llm": {"base_url": "https://example.azure.com", "api_key": "az-key", "model": "gpt-4o-2024-05-13"},
+    "openai": {"api_key": "oa-key"},
+}
+
+
+def mc(qid, text):
+    return {"id": qid, "original_id": str(qid), "video": "egoschema/v%d.mp4" % qid, "type": "multiple_choice",
+            "question": text, "options": ["o0", "o1", "o2", "o3", "o4"]}
+
+
+@pytest.fixture
+def make_job(tmp_path, monkeypatch):
+    pipeline = tmp_path / "pipeline"
+    pipeline.mkdir()
+    (pipeline / "inference.py").write_text(FAKE_INFERENCE, encoding="utf-8")
+    (pipeline / "main.py").write_text(FAKE_MAIN, encoding="utf-8")
+    (pipeline / "tmp").mkdir()
+    (pipeline / "tmp" / "vqa.sock").write_text("", encoding="utf-8")
+    monkeypatch.chdir(pipeline)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    for name in ("inference", "main"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    for name in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+    def make(questions, workers=1, models=MODELS, params=None):
+        (tmp_path / "input.json").write_text(json.dumps(questions), encoding="utf-8")
+        return kit.Job({
+            "protocol": kit.PROTOCOL_VERSION, "input_path": str(tmp_path / "input.json"),
+            "question_ids": [q["id"] for q in questions], "output_path": str(tmp_path / "pred.json"),
+            "artifacts_dir": str(tmp_path / "artifacts"), "videos_root": str(tmp_path / "videos"),
+            "pipeline_root": str(pipeline), "params": params or {}, "models": models, "workers": workers,
+        })
+
+    return make
+
+
+def run(job):
+    adapter = videoagent.VideoAgentAdapter()
+    adapter.setup(job)
+    return adapter, [kit.run_question(adapter, q) for q in job.questions]
+
+
+def test_multiple_choice_calls_upstream_as_inference_py_does(make_job):
+    job = make_job([mc(0, "plain"), mc(1, "labelled"), mc(2, "vague"), mc(3, "none")])
+    adapter, records = run(job)
+    assert [r["status"] for r in records] == ["ok", "ok", "unparsed", "unparsed"]
+    assert [r["prediction"] for r in records] == [2, 3, None, None]
+    assert records[2]["raw_output"] == "I think 1\n"
+
+    calls = adapter.inference.calls
+    base_dir = os.path.join("preprocess", "egoschema")
+    assert calls[0] == ("preprocess", sorted(str(job.video_path(q)) for q in job.questions), base_dir)
+    agent = [c for c in calls if c[0] == "agent"][0]
+    assert agent[2] == "plain\n0: o0\n1: o1\n2: o2\n3: o3\n4: o4\n"
+    assert agent[3] == base_dir
+    assert agent[4] == "https://example.azure.com"  # not upstream's import-time placeholder
+    assert agent[5] == "oa-key" and os.environ["OPENAI_API_KEY"] == "oa-key"
+
+    log = job.artifacts_dir / records[0]["meta"]["log"]
+    assert log.read_text(encoding="utf-8").startswith("plain\n0: o0")
+
+
+def test_open_ended_uses_upstream_main(make_job):
+    question = {"id": 0, "original_id": "a", "video": "worldqa/v.mp4", "type": "open_ended", "question": "What?"}
+    _, records = run(make_job([question]))
+    assert records[0]["status"] == "ok" and records[0]["prediction"] == "A red cup."
+
+
+def test_agent_error_keeps_the_log_and_gives_stdout_back(make_job):
+    job = make_job([mc(0, "crash")])
+    stdout = sys.stdout
+    _, records = run(job)
+    assert sys.stdout is stdout
+    assert records[0]["status"] == "pipeline_error"
+    log = job.artifacts_dir / "videoagent_logs" / "0.txt"
+    assert "Thought: partial log" in log.read_text(encoding="utf-8")
+
+
+def test_missing_videollava_server_is_an_infra_error(make_job):
+    job = make_job([mc(0, "plain")])
+    os.remove(os.path.join("tmp", "vqa.sock"))
+    _, records = run(job)
+    assert records[0]["status"] == "infra_error"
+
+
+def test_refuses_several_workers_and_other_azure_deployments(make_job):
+    with pytest.raises(RuntimeError, match="one worker"):
+        run(make_job([mc(0, "plain")], workers=2))
+    other = dict(MODELS, azure_llm=dict(MODELS["azure_llm"], model="gpt-4o-mini"))
+    with pytest.raises(RuntimeError, match="gpt-4o-2024-05-13"):
+        run(make_job([mc(0, "plain")], models=other))

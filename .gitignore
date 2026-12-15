@@ -1,0 +1,25 @@
+# Local config (configs/config.yaml): machine paths and secrets. Matches any config.yaml.
+config.yaml
+
+# Data and results
+data/
+outputs/
+
+# Temporary files: test runs, scratch scripts, checks
+tmp/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Partial writes
+*.tmp
+
+# Web dashboard
+web/node_modules/
+web/dist/

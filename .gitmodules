@@ -1,0 +1,8 @@
+[submodule "pipelines/videoagent"]
+	path = pipelines/videoagent
+	url = https://github.com/YueFan1014/VideoAgent
+	ignore = dirty
+[submodule "pipelines/lvnet"]
+	path = pipelines/lvnet
+	url = https://github.com/jongwoopark7978/LVNet
+	ignore = dirty
