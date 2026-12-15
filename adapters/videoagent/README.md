@@ -76,7 +76,7 @@ uv run ise-vqa run --pipeline videoagent --benchmark egoschema --subset subset -
 - **One worker only.** Upstream uses fixed files in its folder (`database.db`,
   `tmp/content.pkl`, `tmp/vqa.sock`), so the adapter refuses more than one.
 - **Memory is built first.** Before the first answer, the memory of every selected
-  video is built: captions, features, tracking and re-ID, a few minutes per video.
+  video is built: captions, features, tracking and re-ID (upstream gives no timings; not measured here yet).
   It is kept in `pipelines/videoagent/preprocess/<benchmark>/<video>/` and reused by
   later runs and repeats, as upstream does. Captions are sampled (LaViLa,
   temperature 0.7), so delete that folder if you want memory rebuilt for a run.
