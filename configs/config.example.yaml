@@ -48,3 +48,4 @@ models:
 # Defaults for `ise-vqa run`; command-line options override them.
 run:
   workers: 1
+  resource_interval_s: 2   # seconds between samples in resources.csv; 0 turns it off

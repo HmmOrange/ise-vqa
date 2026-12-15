@@ -1,9 +1,14 @@
 # VideoAgent (Fan et al., ECCV 2024), pipelines/videoagent.
 # Setup: adapters/videoagent/README.md. Linux only; run with one worker.
+#
+# MODEL CHANGE, asked for by the project owner (2026-12-15): the agent's LLM is
+# or-deepseek-1214 (DeepSeek V4.1 Flash on OpenRouter) instead of upstream's GPT-4o.
+# Results are a VideoAgent variant, not a reproduction of the paper's numbers.
+# Embeddings are still text-embedding-3-large, also through OpenRouter.
 adapter: videoagent
 models:
-  azure_llm: azure_gpt4o   # multiple choice: upstream calls Azure deployment gpt-4o-2024-05-13
-  openai: openai           # text-embedding-3-large, gpt-4 (open-ended), gpt-4v (if vqa_tool: gpt-4v)
+  azure_llm: or-deepseek-1214   # multiple choice: upstream calls Azure deployment gpt-4o-2024-05-13
+  openai: or-deepseek-1214      # only its base_url and key: text-embedding-3-large (open-ended: gpt-4)
 params:
   use_reid: true           # upstream default (config/default.yaml)
   vqa_tool: videollava     # upstream default: videollava | gpt-4v

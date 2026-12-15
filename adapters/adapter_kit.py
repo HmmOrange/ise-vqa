@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -104,6 +105,7 @@ class Job:
         with open(payload["input_path"], encoding="utf-8") as handle:
             by_id = {q["id"]: q for q in json.load(handle)}
         self.questions = [by_id[qid] for qid in wanted]  # type: List[Dict[str, Any]]
+        self._cost_lock = threading.Lock()
 
     @classmethod
     def from_stdin(cls) -> "Job":
@@ -112,6 +114,17 @@ class Job:
     def video_path(self, question: Dict[str, Any]) -> Path:
         """Absolute path of the question's video. Read it; never write next to it."""
         return self.videos_root / question["video"]
+
+    def record_cost(self, usd: float) -> None:
+        """Log the cost of one model call, as reported by the provider. Safe to call from threads.
+
+        Call it for every response, also ones the pipeline then fails on: they are paid
+        for too. The runner adds the costs up in resources.csv.
+        """
+        line = json.dumps({"time": time.time(), "cost_usd": float(usd)}) + "\n"
+        with self._cost_lock:
+            with open(self.artifacts_dir / ("model_costs_w%d.jsonl" % self.worker), "a", encoding="utf-8") as handle:
+                handle.write(line)
 
     def model(self, role: str) -> Dict[str, Any]:
         """The model profile (from config.yaml) the pipeline config assigned to `role`."""

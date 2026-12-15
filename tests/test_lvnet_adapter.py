@@ -45,6 +45,15 @@ def test_redirect_sends_openai_calls_to_the_profile():
     assert redirect.codes == "requests.codes"  # everything else passes through to requests
 
 
+def test_cost_is_recorded_per_call_when_reported():
+    costs = []
+    usage = lvnet.Usage(costs.append)
+    usage.add({"prompt_tokens": 1, "completion_tokens": 1, "cost": 0.002})
+    usage.add({"prompt_tokens": 1, "completion_tokens": 1})
+    usage.reset()
+    assert costs == [0.002]
+
+
 def test_selection_parsing():
     assert lvnet._parse_selection('{"selection": 3, "reasons": "cleaning dishes"}') == 3
     assert lvnet._parse_selection('```json\n{"selection": "2", "reasons": "x"}\n```') == 2

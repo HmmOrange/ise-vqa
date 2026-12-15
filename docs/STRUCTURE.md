@@ -221,6 +221,7 @@ The runner, run with `uv run ise-vqa …`:
 | `benchmarks.py` | Loads and validates normalized benchmarks                      |
 | `ids.py`        | Parses `--ids`, ID files and subsets                           |
 | `run.py`        | Starts, continues and re-scores runs; launches adapter workers |
+| `resources.py`  | Records CPU, RAM and GPU use during a run (`resources.csv`)    |
 | `scoring.py`    | Runs evaluators and summarizes scores                          |
 | `models.py`     | Chat model client for evaluators (OpenAI-compatible APIs)      |
 
@@ -392,6 +393,7 @@ outputs/<pipeline>/<benchmark>/<timestamp>/
 ├── metrics_1.json       # one file per repeat
 ├── summary.json         # see below
 ├── scores.csv           # one row per repeat (+ average): status counts, latency, tokens, scores
+├── resources.csv        # CPU, RAM, GPU use and model cost over time, one row per sample
 ├── artifacts/repeat_1/  # anything else the adapter writes (frames, traces, caches)
 └── logs/
     ├── run.log          # log of the runner
@@ -424,5 +426,23 @@ run has both question types. With more than one repeat, a last row named
 `average` holds the mean of each column. If the file is open in Excel when the
 run ends, it can't be replaced; the run warns and goes on, and `ise-vqa score`
 rewrites it later.
+
+`resources.csv` gets a row every `run.resource_interval_s` seconds (in
+`configs/config.yaml`; default 2, 0 turns it off) while adapter workers run, so it
+can be followed live. `--continue` adds to it.
+- `model_calls`, `model_cost_usd`: totals of the run so far, over all repeats and
+  sessions, so the last row has the run's cost. It is what the provider reports per
+  call (OpenRouter does), failed questions included. Adapters log it with
+  `job.record_cost(usd)`, to `artifacts/repeat_<n>/model_costs_w<k>.jsonl`. Empty if the
+  provider or adapter doesn't report it. Evaluators' model calls aren't included.
+- `pipeline_*`: the adapter workers and every process they start. CPU is in cores
+  (2.5 = two and a half cores busy).
+- `machine_*`: everything on the machine, and its limits. In a container, the
+  container's own use and limits.
+- `gpu<n>_*`: everything on that GPU, including other programs such as a model
+  server. Left out without `nvidia-smi`.
+
+Short peaks between two samples are missed. If a run is continued on a machine with
+other GPUs, its samples go in `resources_2.csv`.
 
 The console shows only progress and the final scores; details go to `logs/run.log`.

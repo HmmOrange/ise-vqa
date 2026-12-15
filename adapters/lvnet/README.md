@@ -5,7 +5,7 @@
 What the adapter does is described at the top of `adapter.py`.
 
 > **Model change.** At the project owner's request, `configs/pipelines/lvnet.yaml`
-> sends every model call to `qwen_local` instead of GPT-4o. Results from it are an
+> sends every model call to `or-deepseek-1214` (DeepSeek on OpenRouter) instead of GPT-4o. Results from it are an
 > LVNet variant and are not comparable to the paper's numbers.
 
 ## Requirements

@@ -25,8 +25,11 @@ What the adapter does besides calling upstream:
   base_url instead, with its api_key, model name and extra_body; the request upstream
   builds (prompts, images, max_tokens, temperature) is not changed.
   ! The paper uses GPT-4o; with any other profile the results are a variant, not a
-    reproduction. The project owner asked for this (qwen_local), see configs/pipelines/lvnet.yaml.
-- Tokens: read from each response's `usage`, summed per question.
+    reproduction. The project owner asked for this (or-deepseek-1214), see configs/pipelines/lvnet.yaml.
+- GPU memory: upstream runs every stage as a separate process; here they share one, so the
+  adapter frees the GPU memory after each stage. The computation is not changed.
+- Tokens: read from each response's `usage`, summed per question. If `usage` has a `cost`
+  (OpenRouter), it is logged per call for resources.csv.
 - Keywords: upstream ships the per-question keywords for EgoSchema only
   (keywords/Keyword_500questions.jsonl, Keyword_4531questions.json, made with GPT-4).
   Questions without keywords fail with an error (upstream would skip them silently).
@@ -52,6 +55,7 @@ models:
 """
 
 import argparse
+import gc
 import json
 import os
 import re
@@ -108,7 +112,7 @@ class LVNetAdapter(kit.Adapter):
         self.llm_stage = LLM_stage
         self.refine_answer = refine_answer
 
-        self.usage = Usage()
+        self.usage = Usage(job.record_cost)
         run_gpt.requests = Redirect(run_gpt.requests, self.base_url, self.api_key, self.extra_body, self.usage)
         self.keywords = self._load_keywords()
 
@@ -146,12 +150,15 @@ class LVNetAdapter(kit.Adapter):
 
         self._set_config(work, img_folder)
         self.usage.reset()
-        timings = {}
+        timings, vram = {}, {}
 
         def stage(name, func):
             t0 = time.perf_counter()
-            func()
-            timings[name] = round(time.perf_counter() - t0, 3)
+            try:
+                func()
+            finally:
+                timings[name] = round(time.perf_counter() - t0, 3)
+                vram[name] = _release_gpu_memory()
 
         cfg = self.cfg
         stage("scene_clustering", lambda: runpy.run_path(os.path.join(self.root, "temporalSceneClustering.py"),
@@ -182,6 +189,7 @@ class LVNetAdapter(kit.Adapter):
             raise RuntimeError("LLM stage wrote %d answers, expected 1" % len(results))
 
         meta["stage_s"] = timings
+        meta["stage_peak_vram_gib"] = vram
         meta["keyframe_timeline"] = results[0].get("timeline")
         raw = results[0].get("answer")
         return kit.Answer(raw_output=raw, prediction=_parse_selection(raw), tokens=self.usage.tokens(), meta=meta)
@@ -248,8 +256,9 @@ class LVNetAdapter(kit.Adapter):
 class Usage(object):
     """Token counts of the model calls of one question (upstream calls from several threads)."""
 
-    def __init__(self):
+    def __init__(self, record_cost=None):
         self.lock = threading.Lock()
+        self.record_cost = record_cost
         self.reset()
 
     def reset(self):
@@ -261,6 +270,8 @@ class Usage(object):
             self.seen = True
             self.input += int(usage.get("prompt_tokens") or 0)
             self.output += int(usage.get("completion_tokens") or 0)
+        if self.record_cost and usage.get("cost") is not None:
+            self.record_cost(usage["cost"])
 
     def tokens(self):
         return {"input": self.input, "output": self.output} if self.seen else None
@@ -292,6 +303,19 @@ class Redirect(object):
         if usage:
             self._usage.add(usage)
         return response
+
+
+def _release_gpu_memory():
+    """Give the GPU memory of a finished stage back, as upstream does by ending the stage's
+    process; otherwise PyTorch keeps it and other workers run out. Returns the stage's peak (GiB)."""
+    import torch
+    if not torch.cuda.is_available():
+        return None
+    peak = torch.cuda.max_memory_reserved()
+    gc.collect()
+    torch.cuda.empty_cache()
+    torch.cuda.reset_peak_memory_stats()
+    return round(peak / 1024.0 ** 3, 2)
 
 
 def _parse_selection(raw):

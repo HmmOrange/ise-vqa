@@ -21,8 +21,8 @@ The local config is `configs/config.yaml` (copied from
 or copy their values.
 
 Pipelines are git submodules in `pipelines/`; each adapter's setup and caveats are in
-`adapters/<pipeline>/README.md` (e.g. VideoAgent: Linux only, one worker, Azure GPT-4o;
-LVNet: Linux/WSL, runs on `qwen_local` instead of GPT-4o at the owner's request).
+`adapters/<pipeline>/README.md` (e.g. VideoAgent: Linux only, one worker, `or-deepseek-1214` instead of Azure GPT-4o;
+LVNet: Linux/WSL, runs on `or-deepseek-1214` instead of GPT-4o at the owner's request).
 Shell scripts must keep LF line endings (`.gitattributes`); they run in Linux/WSL.
 
 `adapters/adapter_kit.py` and every `adapters/*/adapter.py` run inside the

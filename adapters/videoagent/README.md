@@ -5,11 +5,16 @@
 (github.com/YueFan1014/VideoAgent). The adapter calls the upstream code without
 changes; see the docstring in `adapter.py` for exactly what it does.
 
+> **Model change.** At the project owner's request, `configs/pipelines/videoagent.yaml`
+> uses `or-deepseek-1214` (DeepSeek on OpenRouter) instead of GPT-4o for the agent.
+> Results from it are a VideoAgent variant and are not comparable to the paper's numbers.
+> Embeddings are still `text-embedding-3-large`, through OpenRouter.
+
 ## Requirements
 
 - **Linux with an NVIDIA GPU.** Upstream is tested on Ubuntu 20.04 with an RTX 4090
   (24 GB). Video-LLaVA answers through a Unix socket, which Python on Windows doesn't have.
-- **Azure OpenAI**, with a deployment named exactly `gpt-4o-2024-05-13`, for
+- For upstream's own models: **Azure OpenAI**, with a deployment named exactly `gpt-4o-2024-05-13`, for
   multiple-choice questions. This is what upstream `inference.py` (their EgoSchema
   script) calls, and the name is hard-coded there.
 - **OpenAI API key**, for `text-embedding-3-large` (memory and segment search), and
@@ -86,4 +91,4 @@ uv run ise-vqa run --pipeline videoagent --benchmark egoschema --subset subset -
   `raw_output`.
 - **What gets recorded:** the agent's full chain of thought, in
   `artifacts/repeat_<n>/videoagent_logs/<id>.txt`. Tokens count the agent's LLM
-  calls; embedding calls aren't counted.
+  calls; embedding calls aren't counted. Costs in `resources.csv` include both.

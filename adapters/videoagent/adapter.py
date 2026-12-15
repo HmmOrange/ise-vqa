@@ -19,8 +19,15 @@ What the adapter does besides calling upstream:
 - memory goes to <memory_dir>/<benchmark>/<video name>/ (upstream: preprocess/<video name>/)
 - credentials from the model profiles go into the environment variables the
   upstream code reads (upstream: placeholders in inference.py and config/default.yaml)
-- tokens of the agent's LLM calls are counted with LangChain's OpenAI callback
-  (embedding calls are not counted)
+- tokens of the agent's LLM calls are read from the provider's `usage`, or from LangChain's
+  OpenAI callback if there is none
+  (embedding calls are not counted); the cost of every OpenAI-client call, embeddings
+  included, is logged for resources.csv if the provider reports it (OpenRouter does)
+- if the azure_llm profile is an OpenAI-compatible server instead of Azure, the agent's
+  AzureChatOpenAI is replaced by ChatOpenAI for that server's model, with upstream's
+  settings (temperature 0, no streaming) and the profile's extra_body.
+  ! Upstream uses GPT-4o; with any other model the results are a variant, not a
+    reproduction. The project owner asked for this, see configs/pipelines/videoagent.yaml.
 - each question's agent log is saved to artifacts/repeat_<n>/videoagent_logs/<id>.txt
 - the "Final Answer:" line is mapped to a prediction: for multiple choice, an
   option label ("2", or "2: ..." / "2." followed by text); anything else is unparsed.
@@ -37,6 +44,7 @@ params (configs/pipelines/videoagent.yaml):
 models:
   azure_llm: Azure OpenAI profile for multiple choice: base_url (the Azure endpoint)
              and api_key. Upstream fixes the deployment to gpt-4o-2024-05-13.
+             With provider openrouter, openai_compatible or openai: base_url, api_key, model.
   openai:    OpenAI profile: api_key (and optional base_url), used for
              text-embedding-3-large, gpt-4 (open-ended) and gpt-4v (vqa_tool: gpt-4v).
 """
@@ -52,6 +60,7 @@ import adapter_kit as kit
 
 AZURE_DEPLOYMENT = "gpt-4o-2024-05-13"  # fixed in upstream inference.py
 VQA_SOCKET = os.path.join("tmp", "vqa.sock")  # fixed in upstream tools.py / video-llava.py
+COMPATIBLE_PROVIDERS = ("openrouter", "openai_compatible", "openai")  # azure_llm profiles that aren't Azure
 LABEL = re.compile(r"\s*(\d+)\s*(?:[:.)]\s*.*)?", re.DOTALL)
 
 
@@ -74,13 +83,22 @@ class VideoAgentAdapter(kit.Adapter):
         types = {q["type"] for q in job.questions}
         self.openai_key = self._set_openai_credentials(job.model("openai"))
         if "multiple_choice" in types:
-            self._set_azure_credentials(job.model("azure_llm"))
+            agent_llm = job.model("azure_llm")
+            if agent_llm.get("provider") not in COMPATIBLE_PROVIDERS:
+                self._set_azure_credentials(agent_llm)
+                agent_llm = None
+        else:
+            agent_llm = None
 
         sys.path.insert(0, str(job.pipeline_root))
         import inference  # noqa: E402 - upstream modules, importable only after the path is set
         self.inference = inference
         # inference.py writes placeholder Azure credentials into os.environ at import; put ours back.
         os.environ.update(self.azure_env)
+        if agent_llm is not None:
+            inference.AzureChatOpenAI = _compatible_chat_model(agent_llm)
+        self.call_usage = CallUsage(job.record_cost)
+        self.call_usage.install()
         if "open_ended" in types:
             import main as upstream_main
             self.upstream_main = upstream_main
@@ -129,6 +147,7 @@ class VideoAgentAdapter(kit.Adapter):
         log_path = self.log_dir / ("%s.txt" % question["id"])
         meta["log"] = str(log_path.relative_to(self.job.artifacts_dir))
         stdout = sys.stdout
+        self.call_usage.reset()
         with self.token_callback() as usage:
             try:
                 answer, log = agent(
@@ -144,7 +163,7 @@ class VideoAgentAdapter(kit.Adapter):
                 raise
         log_path.write_text(text + log, encoding="utf-8")  # as upstream writes question_<i>_log.txt
 
-        tokens = usage.tokens()
+        tokens = self.call_usage.tokens() or usage.tokens()
         return kit.Answer(raw_output=answer, prediction=_parse(question, answer), tokens=tokens, meta=meta)
 
     def _base_dir(self, question):
@@ -194,6 +213,86 @@ def _required(profile, key, role):
     return str(value)
 
 
+def _compatible_chat_model(profile):
+    """Stands in for AzureChatOpenAI in upstream inference.py: the same call, sent to the profile's model."""
+    settings = {
+        "model": _required(profile, "model", "azure_llm"),
+        "openai_api_base": _required(profile, "base_url", "azure_llm"),
+        "openai_api_key": _required(profile, "api_key", "azure_llm"),
+    }
+    if profile.get("extra_body"):
+        settings["model_kwargs"] = {"extra_body": profile["extra_body"]}
+
+    def build(azure_deployment=None, openai_api_version=None, **kwargs):  # noqa: ARG001 - Azure only
+        from langchain_openai import ChatOpenAI
+        return ChatOpenAI(**dict(kwargs, **settings))
+
+    return build
+
+
+class CallUsage(object):
+    """Tokens and cost of the openai client's calls, from the `usage` the provider sends.
+
+    LangChain's agent streams its replies even with streaming=False, and its callback counts
+    no tokens for those. Some providers (OpenRouter) send `usage` in the last chunk.
+    """
+
+    def __init__(self, record_cost):
+        self.record_cost = record_cost
+        self.reset()
+
+    def reset(self):
+        self.input = self.output = 0
+
+    def tokens(self):
+        return {"input": self.input, "output": self.output} if self.input else None
+
+    def add(self, usage, count_tokens=True):
+        if usage is None:
+            return
+        if not isinstance(usage, dict):  # the client's own type, or a plain dict in stream chunks
+            usage = usage.model_dump()
+        if count_tokens:
+            self.input += int(usage.get("prompt_tokens") or 0)
+            self.output += int(usage.get("completion_tokens") or 0)
+        if usage.get("cost") is not None:
+            self.record_cost(usage["cost"])
+
+    def _watch(self, stream):
+        usage = None
+        try:
+            for chunk in stream:
+                usage = getattr(chunk, "usage", None) or usage
+                yield chunk
+        finally:
+            self.add(usage)
+
+    def wrap_chat(self, create):
+        def wrapped(*args, **kwargs):
+            response = create(*args, **kwargs)
+            if kwargs.get("stream"):
+                return self._watch(response)
+            self.add(getattr(response, "usage", None))
+            return response
+        return wrapped
+
+    def wrap_embeddings(self, create):
+        def wrapped(*args, **kwargs):
+            response = create(*args, **kwargs)
+            self.add(getattr(response, "usage", None), count_tokens=False)
+            return response
+        return wrapped
+
+    def install(self):
+        try:
+            from openai.resources.chat.completions import Completions
+            from openai.resources.embeddings import Embeddings
+        except ImportError:
+            return
+        Completions.create = self.wrap_chat(Completions.create)
+        Embeddings.create = self.wrap_embeddings(Embeddings.create)
+
+
 def _token_callback():
     """LangChain's OpenAI callback, wrapped to return {"input", "output"} tokens."""
     try:
@@ -210,6 +309,8 @@ def _token_callback():
 
         def tokens(self):
             if self.handler is None:
+                return None
+            if not self.handler.prompt_tokens:  # it can't count streamed replies: unknown, not zero
                 return None
             return {"input": self.handler.prompt_tokens, "output": self.handler.completion_tokens}
 

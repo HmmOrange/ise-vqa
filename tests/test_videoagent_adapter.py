@@ -134,3 +134,37 @@ def test_refuses_several_workers_and_other_azure_deployments(make_job):
     other = dict(MODELS, azure_llm=dict(MODELS["azure_llm"], model="gpt-4o-mini"))
     with pytest.raises(RuntimeError, match="gpt-4o-2024-05-13"):
         run(make_job([mc(0, "plain")], models=other))
+
+
+def test_openai_compatible_profile_replaces_azure(make_job, monkeypatch):
+    import types
+
+    built = []
+    fake = types.ModuleType("langchain_openai")
+    fake.ChatOpenAI = lambda **kwargs: built.append(kwargs)
+    monkeypatch.setitem(sys.modules, "langchain_openai", fake)
+    profile = {"provider": "openrouter", "base_url": "https://or/v1", "api_key": "or-key", "model": "deepseek/x",
+               "extra_body": {"reasoning": {"enabled": False}}}
+    adapter, records = run(make_job([mc(0, "plain")], models={"azure_llm": profile, "openai": profile}))
+    assert records[0]["status"] == "ok"
+    assert os.environ["OPENAI_BASE_URL"] == "https://or/v1"  # embeddings
+    # as upstream inference.py builds it
+    adapter.inference.AzureChatOpenAI(
+        temperature=0, openai_api_version="2024-02-01", azure_deployment="gpt-4o-2024-05-13", streaming=False)
+    assert built == [{"temperature": 0, "streaming": False, "model": "deepseek/x", "openai_api_base": "https://or/v1",
+                      "openai_api_key": "or-key", "model_kwargs": {"extra_body": {"reasoning": {"enabled": False}}}}]
+
+
+def test_usage_is_counted_for_streamed_and_plain_calls():
+    from types import SimpleNamespace as NS
+
+    costs = []
+    usage = videoagent.CallUsage(costs.append)
+    plain = {"prompt_tokens": 10, "completion_tokens": 2, "cost": 0.01}
+    chunks = [NS(usage=None), NS(), NS(usage={"prompt_tokens": 5, "completion_tokens": 1, "cost": 0.002})]
+    assert usage.tokens() is None
+    usage.wrap_chat(lambda **kw: NS(usage=plain))()
+    assert list(usage.wrap_chat(lambda **kw: iter(chunks))(stream=True)) == chunks
+    usage.wrap_embeddings(lambda **kw: NS(usage={"prompt_tokens": 99, "cost": 0.0001}))()
+    assert usage.tokens() == {"input": 15, "output": 3}  # embeddings cost, but aren't counted as LLM tokens
+    assert costs == [0.01, 0.002, 0.0001]

@@ -1,11 +1,11 @@
 # LVNet (Park et al., EACL 2026), pipelines/lvnet. Setup: adapters/lvnet/README.md.
 #
 # MODEL CHANGE, asked for by the project owner (2026-12-15): every model call goes to
-# qwen_local instead of upstream's gpt-4o (keyframe selection, captions, answer).
+# or-deepseek-1214 (DeepSeek V4.1 Flash on OpenRouter; before that qwen_local) instead of upstream's gpt-4o (keyframe selection, captions, answer).
 # Results are an LVNet variant, not a reproduction of the paper's numbers.
 adapter: lvnet
 models:
-  llm: qwen_local          # upstream: gpt-4o
+  llm: or-deepseek-1214    # upstream: gpt-4o
 params:
   num_frames: 900          # upstream: frames_900 per EgoSchema video
   frames_dir: cache/frames # frame cache, relative to pipelines/lvnet

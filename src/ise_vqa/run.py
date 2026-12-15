@@ -24,6 +24,7 @@ from .jsonio import read_json, write_json_atomic, write_yaml
 from .project import Project
 from .reports import write_scores_csv
 from .resolve import default_evaluators, load_evaluator, resolve_run_config
+from .resources import DEFAULT_INTERVAL_S, ResourceTracker
 from .scoring import build_evaluators, score_predictions
 
 log = logging.getLogger("ise_vqa")
@@ -262,9 +263,12 @@ def _run_repeat(
     shards = [todo[k::workers] for k in range(min(workers, len(todo)))]
     procs: list[tuple[int, subprocess.Popen, Any]] = []
     interrupted = False
+    interval_s = (project.config.get("run") or {}).get("resource_interval_s", DEFAULT_INTERVAL_S)
+    tracker = ResourceTracker(run_dir, repeat, float(interval_s))
     try:
         for worker, shard in enumerate(shards):
             procs.append(_launch_worker(project, run_dir, run_config, repeat, worker, len(shards), shard))
+        tracker.start([proc.pid for _, proc, _ in procs])
         done_before = len(ids) - len(todo)
         last_shown = -1
         while any(proc.poll() is None for _, proc, _ in procs):
@@ -290,6 +294,7 @@ def _run_repeat(
             except subprocess.TimeoutExpired:
                 proc.kill()
     finally:
+        tracker.stop()
         for worker, proc, log_file in procs:
             log_file.close()
             if proc.returncode not in (0, None) and not interrupted:
