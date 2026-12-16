@@ -6,7 +6,7 @@ from typing import Any
 
 from .errors import UserError
 
-SUPPORTED_PROVIDERS = ("openai", "openai_compatible")
+SUPPORTED_PROVIDERS = ("openai", "openai_compatible", "openrouter")
 
 
 class ChatModel:

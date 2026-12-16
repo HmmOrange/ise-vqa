@@ -5,7 +5,7 @@
 What the adapter does is described at the top of `adapter.py`.
 
 > **Model change.** At the project owner's request, `configs/pipelines/lvnet.yaml`
-> sends every model call to `or-deepseek-1214` (DeepSeek on OpenRouter) instead of GPT-4o. Results from it are an
+> sends every model call to `or-glm-5.3-flash` (GLM 5.3 Flash on OpenRouter) instead of GPT-4o. Results from it are an
 > LVNet variant and are not comparable to the paper's numbers.
 
 ## Requirements
@@ -68,3 +68,18 @@ uv run ise-vqa run --pipeline lvnet --benchmark egoschema --subset subset --limi
 The system prompt is the one that matters: with Qwen, captions come back as
 `{"selection": ..., "reasons": "<description>"}` rather than plain descriptions.
 It looks unintended, but it is how the released code behaves, so the adapter keeps it.
+
+## The open-ended variant (`pipelines/lvnet_oe`) on a fresh clone
+
+Its commit is ours and isn't on the upstream GitHub repo, so `git submodule update` can't
+fetch it. It is kept in `adapters/lvnet/lvnet_oe.bundle`. From the repo root:
+
+```bash
+git submodule update --init pipelines/lvnet pipelines/videoagent
+git clone https://github.com/jongwoopark7978/LVNet pipelines/lvnet_oe
+git -C pipelines/lvnet_oe fetch ../../adapters/lvnet/lvnet_oe.bundle open-ended:open-ended
+git -C pipelines/lvnet_oe checkout open-ended
+```
+
+After a new commit in `pipelines/lvnet_oe`, recreate the bundle:
+`git -C pipelines/lvnet_oe bundle create "$PWD/adapters/lvnet/lvnet_oe.bundle" main..open-ended`

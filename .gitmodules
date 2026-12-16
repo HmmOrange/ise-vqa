@@ -6,3 +6,8 @@
 	path = pipelines/lvnet
 	url = https://github.com/jongwoopark7978/LVNet
 	ignore = dirty
+[submodule "pipelines/lvnet_oe"]
+	path = pipelines/lvnet_oe
+	url = https://github.com/jongwoopark7978/LVNet
+	branch = open-ended
+	ignore = dirty

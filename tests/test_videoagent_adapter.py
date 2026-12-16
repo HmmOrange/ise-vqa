@@ -128,9 +128,29 @@ def test_missing_videollava_server_is_an_infra_error(make_job):
     assert records[0]["status"] == "infra_error"
 
 
-def test_refuses_several_workers_and_other_azure_deployments(make_job):
-    with pytest.raises(RuntimeError, match="one worker"):
-        run(make_job([mc(0, "plain")], workers=2))
+def test_several_workers_get_their_own_folder_and_take_turns_on_the_server(make_job, monkeypatch):
+    import types
+
+    tools = types.ModuleType("tools")
+    tools.ToolKit = type("ToolKit", (), {"videollava_VQA": lambda self, question, segment_id: (question, segment_id)})
+    monkeypatch.setitem(sys.modules, "tools", tools)
+    job = make_job([mc(0, "plain")], workers=2)
+    root = job.pipeline_root
+    (root / "database.db").write_text("shared", encoding="utf-8")
+    adapter = videoagent.VideoAgentAdapter()
+    adapter.setup(job)
+    own = adapter.work_dir
+    assert os.path.samefile(os.getcwd(), own) and not os.path.samefile(own, root)
+    assert not os.path.exists("database.db")  # upstream creates it here, not in the shared folder
+    assert os.path.samefile("tmp", root / "tmp") and os.path.samefile("preprocess", root / "preprocess")
+    assert tools.ToolKit().videollava_VQA("q", segment_id=3) == ("q", 3)
+    assert kit.run_question(adapter, job.questions[0])["status"] == "ok"
+    adapter.teardown()
+    assert not os.path.exists(own)
+    assert (root / "database.db").read_text(encoding="utf-8") == "shared" and (root / "tmp" / "vqa.sock").exists()
+
+
+def test_refuses_other_azure_deployments(make_job):
     other = dict(MODELS, azure_llm=dict(MODELS["azure_llm"], model="gpt-4o-mini"))
     with pytest.raises(RuntimeError, match="gpt-4o-2024-05-13"):
         run(make_job([mc(0, "plain")], models=other))
@@ -153,6 +173,26 @@ def test_openai_compatible_profile_replaces_azure(make_job, monkeypatch):
         temperature=0, openai_api_version="2024-02-01", azure_deployment="gpt-4o-2024-05-13", streaming=False)
     assert built == [{"temperature": 0, "streaming": False, "model": "deepseek/x", "openai_api_base": "https://or/v1",
                       "openai_api_key": "or-key", "model_kwargs": {"extra_body": {"reasoning": {"enabled": False}}}}]
+
+
+def test_open_ended_uses_the_openai_profiles_model_only_for_other_providers(make_job, monkeypatch):
+    import types
+
+    built = []
+    fake = types.ModuleType("langchain_openai")
+    fake.ChatOpenAI = lambda **kwargs: built.append(kwargs)
+    monkeypatch.setitem(sys.modules, "langchain_openai", fake)
+    question = {"id": 0, "original_id": "a", "video": "traffic/v.mp4", "type": "open_ended", "question": "What?"}
+    profile = {"provider": "openrouter", "base_url": "https://or/v1", "api_key": "or-key", "model": "deepseek/x"}
+    adapter, records = run(make_job([question], models={"openai": profile}))
+    assert records[0]["status"] == "ok"
+    adapter.upstream_main.ChatOpenAI(model="gpt-4", temperature=0.0, openai_api_key="or-key")  # as main.py calls it
+    assert built == [{"model": "deepseek/x", "temperature": 0.0, "openai_api_base": "https://or/v1",
+                      "openai_api_key": "or-key"}]
+
+    monkeypatch.delitem(sys.modules, "main")
+    adapter, _ = run(make_job([question]))  # OpenAI itself: upstream's gpt-4 stays
+    assert not hasattr(adapter.upstream_main, "ChatOpenAI")
 
 
 def test_usage_is_counted_for_streamed_and_plain_calls():

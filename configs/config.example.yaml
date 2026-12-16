@@ -18,6 +18,8 @@ environments:
       CUDA_VISIBLE_DEVICES: "0"
   lvnet:                # Linux/WSL: uv venv from adapters/lvnet/setup_env.sh
     python: pipelines/lvnet/.venv/bin/python
+  lvnet_oe:            # the open-ended variant shares lvnet's environment
+    python: pipelines/lvnet/.venv/bin/python
   videoagent:           # conda env from pipelines/videoagent/environment.yaml
     launch: [conda, run, --no-capture-output, -n, videoagent, python]
 
@@ -49,3 +51,15 @@ models:
 run:
   workers: 1
   resource_interval_s: 2   # seconds between samples in resources.csv; 0 turns it off
+
+# Dashboard (web/server.py). Without username and password it asks for no login.
+web:
+  port: 8000
+  username: "${WEB_USERNAME}"
+  password: "${WEB_PASSWORD}"
+  tunnel_token: "${CLOUDFLARE_TUNNEL_TOKEN}"   # only for --tunnel: puts it on the internet
+
+# Backup to Google Drive (scripts/drive_export.sh, restored by drive_import.sh).
+drive:
+  remote: gdrive       # name of the rclone remote (`rclone config`)
+  folder: ""           # link to the Drive folder

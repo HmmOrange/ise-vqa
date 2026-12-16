@@ -6,7 +6,7 @@
 changes; see the docstring in `adapter.py` for exactly what it does.
 
 > **Model change.** At the project owner's request, `configs/pipelines/videoagent.yaml`
-> uses `or-deepseek-1214` (DeepSeek on OpenRouter) instead of GPT-4o for the agent.
+> uses `or-glm-5.3-flash` (GLM 5.3 Flash on OpenRouter) instead of GPT-4o for the agent.
 > Results from it are a VideoAgent variant and are not comparable to the paper's numbers.
 > Embeddings are still `text-embedding-3-large`, through OpenRouter.
 
@@ -78,8 +78,12 @@ Then, in another terminal:
 uv run ise-vqa run --pipeline videoagent --benchmark egoschema --subset subset --workers 1
 ```
 
-- **One worker only.** Upstream uses fixed files in its folder (`database.db`,
-  `tmp/content.pkl`, `tmp/vqa.sock`), so the adapter refuses more than one.
+- **Several workers:** upstream uses fixed files in its folder (`database.db`,
+  `tmp/content.pkl`, `tmp/vqa.sock`). With `--workers 2` or more, each worker gets a
+  temporary folder of links with its own `database.db`, and they take turns on the
+  Video-LLaVA server. Each worker needs about 7 GB of VRAM next to the server's 5-6 GB, so
+  2 fit on 24 GB. Build the memory first (e.g. with one worker): building it in
+  several workers at once can run out of GPU memory.
 - **Memory is built first.** Before the first answer, the memory of every selected
   video is built: captions, features, tracking and re-ID (upstream gives no timings; not measured here yet).
   It is kept in `pipelines/videoagent/preprocess/<benchmark>/<video>/` and reused by

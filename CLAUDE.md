@@ -12,8 +12,12 @@ uv run ise-vqa list          # what's available
 uv run ise-vqa run --pipeline dummy --benchmark <name> --ids 0-9   # smoke test without a model
 uv run ise-vqa --config <file> ...   # use another local config than configs/config.yaml
 
+uv run python web/server.py  # dashboard; settings in config.yaml (web:); --tunnel also puts it online
+
 uv run python scripts/download_egoschema.py     # questions + 500 subset videos (--videos all|none)
 uv run python scripts/normalize_egoschema.py    # -> data/questions/normalized/egoschema.json
+uv run python scripts/download_traffic.py       # annotations + 80 videos (--zip <file> for a local copy)
+uv run python scripts/normalize_traffic.py      # -> data/questions/normalized/traffic.json
 ```
 
 The local config is `configs/config.yaml` (copied from
@@ -21,8 +25,8 @@ The local config is `configs/config.yaml` (copied from
 or copy their values.
 
 Pipelines are git submodules in `pipelines/`; each adapter's setup and caveats are in
-`adapters/<pipeline>/README.md` (e.g. VideoAgent: Linux only, one worker, `or-deepseek-1214` instead of Azure GPT-4o;
-LVNet: Linux/WSL, runs on `or-deepseek-1214` instead of GPT-4o at the owner's request).
+`adapters/<pipeline>/README.md` (e.g. VideoAgent: Linux only, 2 workers on 24 GB, `or-glm-5.3-flash` instead of Azure GPT-4o;
+LVNet: Linux/WSL, runs on `or-glm-5.3-flash` instead of GPT-4o at the owner's request).
 Shell scripts must keep LF line endings (`.gitattributes`); they run in Linux/WSL.
 
 `adapters/adapter_kit.py` and every `adapters/*/adapter.py` run inside the

@@ -1,0 +1,15 @@
+# LVNet for open-ended questions: pipelines/lvnet_oe, OUR VARIANT of LVNet (branch `open-ended`), run by the
+# lvnet adapter. Only the final answer prompt and the keywords differ from pipelines/lvnet;
+# keyframe selection and captioning are the same. Like configs/pipelines/lvnet.yaml, it uses
+# or-glm-5.3-flash instead of gpt-4o. It shares lvnet's environment, checkpoint and frames.
+adapter: lvnet
+models:
+  llm: or-glm-5.3-flash    # upstream: gpt-4o
+params:
+  num_frames: 900          # upstream: frames_900 per EgoSchema video
+  frames_dir: ../lvnet/cache/frames   # relative to pipelines/lvnet_oe
+  checkpoint: ../lvnet/checkpoints/clippy_5k.pt
+  num_kf: 12               # upstream scripts/create_caption.sh --num-kf 12, eval_ES.sh --per-vid-captions 12
+  vlm_temp: 0              # upstream scripts/create_caption.sh --temp 0
+  llm_temp: 0.0            # upstream scripts/eval_ES.sh --temperature 0.0
+  keywords_files: [keywords/traffic.jsonl]   # adapters/lvnet/make_keywords.py

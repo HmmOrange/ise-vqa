@@ -18,6 +18,7 @@ Benchmarks in scope:
 | EgoSchema | Multiple choice             |
 | NExT-QA   | Multiple choice, open-ended |
 | WorldQA   | Open-ended                  |
+| traffic   | Open-ended (Vietnamese)     |
 
 ## Layout
 
@@ -40,7 +41,7 @@ ise-vqa/
 ├── scripts/               # Utilities: download, normalize, etc.
 ├── src/ise_vqa/           # The runner and the `ise-vqa` CLI
 ├── tests/                 # Tests for the runner, normalization and evaluators
-└── web/                   # Dashboard for viewing data and run results (to be described)
+└── web/                   # Dashboard for viewing data and run results
 ```
 
 ## Directories
@@ -224,6 +225,16 @@ The runner, run with `uv run ise-vqa …`:
 | `resources.py`  | Records CPU, RAM and GPU use during a run (`resources.csv`)    |
 | `scoring.py`    | Runs evaluators and summarizes scores                          |
 | `models.py`     | Chat model client for evaluators (OpenAI-compatible APIs)      |
+
+### `web/`
+Read-only dashboard with two tabs: **Datasets** (questions, answers, videos) and
+**Results** (runs, and what each one answered). Start it with
+`uv run python web/server.py`. `index.html` is the whole page, so there is nothing to
+build. It reads `data/` and `outputs/` directly; new benchmarks and runs show up on
+reload, and runs in progress update by themselves.
+
+The `web` section of `configs/config.yaml` sets the port, login and Cloudflare tunnel
+token. `--tunnel` also opens that tunnel, which puts the dashboard on the internet.
 
 ### `tests/`
 Tests for ID parsing, config handling, benchmark validation, evaluators,

@@ -1,0 +1,4 @@
+# traffic as multiple choice: scripts/normalize_traffic_mc.py (the wrong options are ours, not the benchmark's).
+# Use <evaluator>@<model profile> to pick a judge model.
+evaluators:
+  - exact_match

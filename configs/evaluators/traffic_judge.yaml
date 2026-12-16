@@ -1,0 +1,27 @@
+# LLM judge for the traffic benchmark (open-ended, Vietnamese). Scores 1 or 0.
+# Differs from llm_judge in spelling out the cases that come up in traffic: several accepted
+# answers, counts, colour names, extra details, refusals, and answers in English.
+# Changing the prompt? Save it under a new name, so old and new scores stay side by side.
+type: llm_judge
+model: or-deepseek-1214   # the pipelines use this model too; for an independent judge: traffic_judge@<profile>
+question_types: [open_ended]
+params:
+  max_score: 1
+  workers: 4
+  prompt: |
+    You are grading an answer to a question about a traffic camera video. You can't see the video: the reference answer is the truth. Decide whether the predicted answer gives the same answer to the question as the reference.
+
+    Question: {question}
+    Reference answer: {answer}
+    Predicted answer: {prediction}
+
+    Rules:
+    1. If the reference lists several answers separated by " | ", they are alternative wordings. Matching any one of them is enough.
+    2. Grade only what the question asks. The reference may add an explanation; the prediction doesn't need to repeat it. Ignore extra details in the prediction, even doubtful ones, unless they contradict its own answer to the question.
+    3. If the question asks for several things (two colours, the vehicle in front and the vehicle behind), all of them must be right.
+    4. Counts must be exactly equal. Digits and words are the same ("7", "bảy", "seven"), and "about 7" counts as 7. A range or several possible numbers is wrong, unless the reference is itself a range: then a value or range inside it is correct.
+    5. Wording and language don't matter. A Vietnamese or English answer with the same meaning is correct. "Xanh lam", "xanh dương", "xanh nước biển" and "blue" are the same colour; "xanh lá" (green) is a different one; "xanh" alone is too vague and is wrong.
+    6. An answer that commits to nothing, gives contradicting answers, or says that it can't answer is wrong. The only exception is a reference saying that it cannot be determined from the video: then saying so is correct, and any definite answer is wrong.
+
+    First compare the two answers in one sentence, then give the score. Reply with only a JSON object:
+    {"reason": "<one sentence>", "score": 1 if correct else 0}

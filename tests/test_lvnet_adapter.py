@@ -59,3 +59,10 @@ def test_selection_parsing():
     assert lvnet._parse_selection('```json\n{"selection": "2", "reasons": "x"}\n```') == 2
     assert lvnet._parse_selection("I think option 3") is None
     assert lvnet._parse_selection(None) is None
+
+
+def test_open_ended_answer_parsing():
+    assert lvnet._parse_answer('{"answer": "Xanh lam", "reasons": "x"}') == "Xanh lam"
+    assert lvnet._parse_answer('```json\n{"answer": "a \\"b\\"", "reasons": unquoted}\n```') == 'a "b"'
+    assert lvnet._parse_answer('{"answer": 7, "reasons": "x"}') == "7"
+    assert lvnet._parse_answer("Xanh lam") is None and lvnet._parse_answer(None) is None

@@ -28,13 +28,18 @@ What the adapter does besides calling upstream:
   settings (temperature 0, no streaming) and the profile's extra_body.
   ! Upstream uses GPT-4o; with any other model the results are a variant, not a
     reproduction. The project owner asked for this, see configs/pipelines/videoagent.yaml.
+- in the same way, if the openai profile is another provider's (openrouter, openai_compatible),
+  main.py's ChatOpenAI("gpt-4") for open-ended questions is sent to that profile's model
 - each question's agent log is saved to artifacts/repeat_<n>/videoagent_logs/<id>.txt
 - the "Final Answer:" line is mapped to a prediction: for multiple choice, an
   option label ("2", or "2: ..." / "2." followed by text); anything else is unparsed.
 
 Needs Linux: Video-LLaVA answers through a Unix socket (tmp/vqa.sock), served by
 `python video-llava.py` in the `videollava` environment, started beforehand.
-Only one worker: upstream uses fixed paths in its folder (database.db, tmp/content.pkl).
+Workers: upstream uses fixed paths in its folder (database.db, tmp/content.pkl, tmp/vqa.sock).
+With more than one worker, each runs in a temporary folder of links to the pipeline folder, so it
+has its own database.db, and a file lock lets one worker at a time use the Video-LLaVA server.
+Build the memory beforehand: several workers building it at once can run out of GPU memory.
 
 params (configs/pipelines/videoagent.yaml):
   use_reid:   true (upstream default)
@@ -47,12 +52,15 @@ models:
              With provider openrouter, openai_compatible or openai: base_url, api_key, model.
   openai:    OpenAI profile: api_key (and optional base_url), used for
              text-embedding-3-large, gpt-4 (open-ended) and gpt-4v (vqa_tool: gpt-4v).
+             With provider openrouter or openai_compatible, open-ended uses its model instead of gpt-4.
 """
 
 import io
 import os
 import re
+import shutil
 import sys
+import tempfile
 import time
 import traceback
 
@@ -61,22 +69,22 @@ import adapter_kit as kit
 AZURE_DEPLOYMENT = "gpt-4o-2024-05-13"  # fixed in upstream inference.py
 VQA_SOCKET = os.path.join("tmp", "vqa.sock")  # fixed in upstream tools.py / video-llava.py
 COMPATIBLE_PROVIDERS = ("openrouter", "openai_compatible", "openai")  # azure_llm profiles that aren't Azure
+OTHER_PROVIDERS = ("openrouter", "openai_compatible")  # openai profiles whose model replaces gpt-4
 LABEL = re.compile(r"\s*(\d+)\s*(?:[:.)]\s*.*)?", re.DOTALL)
 
 
 class VideoAgentAdapter(kit.Adapter):
+    work_dir = None  # this worker's own folder, when there are several workers
     azure_env = {}  # set by _set_azure_credentials when the job has multiple-choice questions
 
     def setup(self, job):
-        if int(job.payload.get("workers", 1)) > 1:
-            raise RuntimeError(
-                "VideoAgent supports only one worker: upstream uses fixed paths in its folder "
-                "(database.db, tmp/content.pkl, tmp/vqa.sock). Run with --workers 1."
-            )
         self.job = job
+        several_workers = int(job.payload.get("workers", 1)) > 1
         self.use_reid = bool(job.params.get("use_reid", True))
         self.vqa_tool = job.params.get("vqa_tool", "videollava")
         self.memory_dir = str(job.params.get("memory_dir", "preprocess"))
+        if several_workers:
+            self._enter_own_folder()
         self.log_dir = job.artifacts_dir / "videoagent_logs"
         self.log_dir.mkdir(parents=True, exist_ok=True)
 
@@ -97,11 +105,17 @@ class VideoAgentAdapter(kit.Adapter):
         os.environ.update(self.azure_env)
         if agent_llm is not None:
             inference.AzureChatOpenAI = _compatible_chat_model(agent_llm)
+        if several_workers and self.vqa_tool == "videollava":
+            import tools
+            tools.ToolKit.videollava_VQA = _one_at_a_time(
+                tools.ToolKit.videollava_VQA, str(job.artifacts_dir / "videollava.lock"))
         self.call_usage = CallUsage(job.record_cost)
         self.call_usage.install()
         if "open_ended" in types:
             import main as upstream_main
             self.upstream_main = upstream_main
+            if job.model("openai").get("provider") in OTHER_PROVIDERS:
+                upstream_main.ChatOpenAI = _compatible_chat_model(job.model("openai"), "openai")
         self.token_callback = _token_callback()
 
         if self.vqa_tool == "videollava" and not os.path.exists(VQA_SOCKET):
@@ -166,6 +180,21 @@ class VideoAgentAdapter(kit.Adapter):
         tokens = self.call_usage.tokens() or usage.tokens()
         return kit.Answer(raw_output=answer, prediction=_parse(question, answer), tokens=tokens, meta=meta)
 
+    def teardown(self):
+        if self.work_dir:
+            os.chdir(str(self.job.pipeline_root))
+            shutil.rmtree(self.work_dir, ignore_errors=True)  # removes the links, not what they point to
+
+    def _enter_own_folder(self):
+        """Work in a folder of links to the pipeline folder, with a database.db of its own."""
+        root = str(self.job.pipeline_root)
+        os.makedirs(os.path.join(root, self.memory_dir), exist_ok=True)
+        self.work_dir = tempfile.mkdtemp(prefix="ise_vqa_videoagent_")
+        for name in os.listdir(root):
+            if not name.startswith("database.db"):
+                os.symlink(os.path.join(root, name), os.path.join(self.work_dir, name))
+        os.chdir(self.work_dir)
+
     def _base_dir(self, question):
         # Upstream names a video's memory folder after the file name; keep benchmarks apart.
         benchmark = os.path.dirname(question["video"]) or "videos"
@@ -213,12 +242,25 @@ def _required(profile, key, role):
     return str(value)
 
 
-def _compatible_chat_model(profile):
-    """Stands in for AzureChatOpenAI in upstream inference.py: the same call, sent to the profile's model."""
+def _one_at_a_time(call, lock_path):
+    """The same call, made by one worker at a time: upstream's server exchanges data through one file."""
+    import fcntl
+
+    def locked(*args, **kwargs):
+        with open(lock_path, "w") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)  # released when the file is closed
+            return call(*args, **kwargs)
+
+    return locked
+
+
+def _compatible_chat_model(profile, role="azure_llm"):
+    """Stands in for AzureChatOpenAI in upstream inference.py, or ChatOpenAI in main.py:
+    the same call, sent to the profile's model."""
     settings = {
-        "model": _required(profile, "model", "azure_llm"),
-        "openai_api_base": _required(profile, "base_url", "azure_llm"),
-        "openai_api_key": _required(profile, "api_key", "azure_llm"),
+        "model": _required(profile, "model", role),
+        "openai_api_base": _required(profile, "base_url", role),
+        "openai_api_key": _required(profile, "api_key", role),
     }
     if profile.get("extra_body"):
         settings["model_kwargs"] = {"extra_body": profile["extra_body"]}

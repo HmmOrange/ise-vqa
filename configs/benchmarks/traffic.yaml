@@ -1,0 +1,5 @@
+# Default evaluators for this benchmark, used when `ise-vqa run` gets no --evaluator.
+# Use <evaluator>@<model profile> to pick a judge model.
+evaluators:
+  - exact_match
+  - traffic_judge

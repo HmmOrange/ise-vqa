@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ise-vqa</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #17181a);
+  --text: light-dark(#1c1d1f, #e6e7e9);
+  --muted: light-dark(#63666b, #9da1a8);
+  --line: light-dark(#e3e4e6, #303236);
+  --field: light-dark(#c9cbcf, #474a50);
+  --hover: light-dark(#f5f6f7, #202225);
+  --active: light-dark(#e6eefb, #23324a);
+  --accent: light-dark(#1f5fbf, #86b1f2);
+  --good: light-dark(#14713a, #62c78b);
+  --bad: light-dark(#b3261e, #f2938a);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; height: 100dvh; display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+a { color: inherit; text-decoration: none; }
+button, select, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+button:disabled { color: var(--muted); opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+h1, h2, p, ol, dl, dd { margin: 0; padding: 0; }
+.muted { color: var(--muted); }
+.correct { color: var(--good); }
+.wrong, .failed { color: var(--bad); }
+
+nav { display: flex; gap: 24px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+nav a { padding: 12px 0 10px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; }
+nav a:hover { color: var(--text); }
+nav a[aria-current] { color: var(--text); border-color: var(--accent); }
+
+/* Runs */
+#runs { flex: 1; overflow: auto; padding: 4px 20px 32px; }
+#runs table { border-collapse: collapse; width: 100%; max-width: 1200px; font-variant-numeric: tabular-nums; }
+#runs th, #runs td { padding: 10px 28px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+#runs th { font-weight: 400; color: var(--muted); white-space: nowrap; }
+#runs tbody th { padding-top: 28px; font-size: 17px; font-weight: 600; color: var(--text); }
+#runs tbody tr[data-run] { cursor: pointer; }
+#runs tbody tr[data-run]:hover { background: var(--hover); }
+#runs .num { text-align: right; white-space: nowrap; }
+#runs .num:last-child { padding-right: 0; }
+#runs .score { display: flex; justify-content: space-between; gap: 20px; white-space: nowrap; }
+
+/* Question list */
+#browser { flex: 1; min-height: 0; display: grid; grid-template-columns: 370px minmax(0, 1fr); }
+#side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+#controls { display: grid; gap: 8px; padding: 12px 16px 0; border-bottom: 1px solid var(--line); }
+#controls select, #controls input {
+  width: 100%; height: 36px; padding: 0 10px; background: var(--bg);
+  border: 1px solid var(--field); border-radius: 6px; text-overflow: ellipsis;
+}
+#back { color: var(--accent); justify-self: start; }
+#back:hover { text-decoration: underline; }
+#filters { display: flex; flex-wrap: wrap; gap: 0 18px; }
+#filters button { padding: 6px 0 8px; border-bottom: 2px solid transparent; color: var(--muted); font-size: 14px; white-space: nowrap; }
+#filters button:hover { color: var(--text); }
+#filters button[aria-pressed="true"] { color: var(--text); border-color: var(--accent); }
+#list { flex: 1; overflow-y: auto; min-height: 0; }
+#rows { position: relative; }
+.row {
+  position: absolute; left: 0; width: 100%; height: 60px; padding: 0 16px;
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 16px; align-items: center; gap: 8px;
+  font-size: 14px; line-height: 1.4;
+}
+.row:hover { background: var(--hover); }
+.row.active { background: var(--active); }
+.row .id { color: var(--muted); font-variant-numeric: tabular-nums; }
+.row .q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.empty { padding: 16px; color: var(--muted); }
+
+/* One question */
+#detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#bar { display: flex; align-items: center; gap: 20px; padding: 10px 24px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+#position { margin-right: auto; }
+#bar button:not(:disabled):hover { color: var(--accent); }
+#to-list { display: none; }
+#scroll { flex: 1; overflow-y: auto; container-type: inline-size; }
+#columns { padding: 20px 24px 48px; display: grid; gap: 24px 32px; max-width: 1500px; }
+#columns > * { min-width: 0; }
+@container (min-width: 860px) {
+  #columns { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
+  #media { position: sticky; top: 20px; }
+}
+#video, #no-video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 65vh; background: #000; }
+#no-video { display: grid; place-items: center; color: #b5b5b5; }
+h1 { font-size: 18px; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; }
+h2 { font-size: 15px; font-weight: 600; }
+#info { display: grid; gap: 20px; }
+#info > * { min-width: 0; }
+ol { list-style: none; }
+ol li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+ol li:first-child { border-top: 1px solid var(--line); }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; }
+dt { color: var(--muted); }
+dd { overflow-wrap: anywhere; }
+#under { display: grid; gap: 24px; margin-top: 20px; }
+#under:empty { display: none; }
+.frames { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.frames button { color: var(--accent); padding: 3px 0; }
+.frames button:hover { text-decoration: underline; }
+.other {
+  width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 16px; gap: 16px;
+  padding: 9px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.other:hover { background: var(--hover); }
+summary { cursor: pointer; font-weight: 600; }
+pre {
+  margin: 8px 0 0; padding: 12px; max-height: 420px; overflow: auto; background: var(--hover);
+  white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Phones: the list or the question, one at a time */
+@media (max-width: 760px) {
+  nav { padding: 0 16px; }
+  #runs { padding: 4px 16px 24px; }
+  #browser { grid-template-columns: minmax(0, 1fr); }
+  #side { border-right: 0; }
+  #browser.open #side, #browser:not(.open) #detail { display: none; }
+  #controls select, #controls input { height: 42px; font-size: 16px; }
+  #to-list { display: block; color: var(--accent); }
+  #bar { padding: 12px 16px; }
+  #columns { padding: 0 16px 32px; }
+  #video, #no-video { width: calc(100% + 32px); margin: 0 -16px; }
+}
+</style>
+</head>
+<body>
+<nav>
+  <a id="tab-datasets">Datasets</a>
+  <a id="tab-results">Results</a>
+</nav>
+<main id="runs" hidden></main>
+<main id="browser" hidden>
+  <section id="side">
+    <div id="controls">
+      <a id="back" href="#tab=results">All runs</a>
+      <select id="dataset" aria-label="Dataset"></select>
+      <select id="run" aria-label="Run"></select>
+      <select id="repeat" aria-label="Repeat"></select>
+      <select id="evaluator" aria-label="Scored by"></select>
+      <select id="type" aria-label="Question type"></select>
+      <input id="search" type="search" placeholder="Search questions" aria-label="Search questions">
+      <div id="filters"></div>
+    </div>
+    <div id="list"><div id="rows"></div></div>
+  </section>
+  <section id="detail">
+    <div id="bar">
+      <button id="to-list">List</button>
+      <span id="position"></span>
+      <button id="previous" title="Up arrow key">Previous</button>
+      <button id="next" title="Down arrow key">Next</button>
+    </div>
+    <div id="scroll"><div id="columns">
+      <div id="media">
+        <video id="video" controls playsinline preload="metadata"></video>
+        <div id="no-video" hidden></div>
+        <div id="under"></div>
+      </div>
+      <div id="info"></div>
+    </div></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const ROW = 60, PAGE = 100;
+const SYMBOL = { correct: "✓", wrong: "✗", failed: "!" };
+const LABEL = {
+  all: "All", video: "With video", correct: "Correct", wrong: "Wrong",
+  failed: "Failed", unscored: "Not scored", pending: "Not run yet",
+};
+const TYPE = { multiple_choice: "Multiple choice", open_ended: "Open-ended" };
+
+let index = { datasets: [], runs: [] };
+let state = {};              // what the URL says
+let pages = new Map();       // page number -> rows, or null while loading
+let total = 0, listKey = "", listVersion = 0, detailVersion = 0;
+const last = { datasets: "#tab=datasets", results: "#tab=results" };  // where each tab was left
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(c => c != null && c !== false));
+  return node;
+}
+
+function encode(params) {
+  const query = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v != null && v !== "") query.set(k, v);
+  return query.toString();
+}
+
+async function get(name, params = {}) {
+  const reply = await fetch(`/api/${name}?${encode(params)}`);
+  if (!reply.ok) throw new Error(await reply.text());
+  return reply.json();
+}
+
+// --- URL
+
+function readState() {
+  const s = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+  if (s.tab !== "results") {
+    s.tab = "datasets";
+    s.dataset ??= index.datasets[0]?.name;
+  }
+  return s;
+}
+
+function go(changes, replace = false) {
+  const url = "#" + encode({ ...state, ...changes });
+  if (url === location.hash) return;
+  history[replace ? "replaceState" : "pushState"](null, "", url);
+  render();
+}
+
+const runLink = r => "#" + encode({ tab: "results", run: r.run });
+const currentRun = () => index.runs.find(r => r.run === state.run);
+const benchmark = () => state.tab === "results" ? currentRun()?.benchmark : state.dataset;
+const evaluators = run => Object.keys(run?.scores ?? {});
+// Judges are listed after exact_match and say more about open-ended answers.
+const currentEvaluator = () => state.evaluator ?? evaluators(currentRun()).at(-1);
+const currentShow = () => state.show ?? (state.run ? "all" : "video");
+const narrow = () => matchMedia("(max-width: 760px)").matches;
+
+function listParams() {
+  return {
+    benchmark: benchmark(), run: state.run, repeat: state.repeat, type: state.type,
+    evaluator: state.run ? currentEvaluator() : null, show: currentShow(), search: state.search,
+  };
+}
+
+// --- Page
+
+function fill(select, items, value) {
+  const key = JSON.stringify(items);
+  if (select.dataset.key !== key) {  // leave an open menu alone
+    select.dataset.key = key;
+    const option = ([v, text]) => el("option", { value: v, textContent: text });
+    select.replaceChildren(...items.map(item =>
+      item.group ? el("optgroup", { label: item.group }, ...item.items.map(option)) : option(item)));
+  }
+  select.value = value ?? "";
+}
+
+function byDataset() {
+  const groups = new Map();
+  for (const r of index.runs) groups.set(r.benchmark, [...(groups.get(r.benchmark) ?? []), r]);
+  return [...groups].sort(([a], [b]) => a.localeCompare(b));
+}
+
+function render() {
+  const before = state;
+  state = readState();
+  const results = state.tab === "results", run = results ? currentRun() : null;
+  const browsing = results ? Boolean(run) : Boolean(state.dataset);
+
+  last[state.tab] = location.hash || last[state.tab];
+  for (const tab of ["datasets", "results"]) {
+    const link = $("tab-" + tab);
+    link.href = tab === "results" && results ? "#tab=results" : last[tab];
+    if (tab === state.tab) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  $("runs").hidden = browsing;
+  $("browser").hidden = !browsing;
+  if (!browsing) {
+    $("video").pause();
+    renderRuns();
+    return;
+  }
+
+  $("browser").className = state.open ? "open" : "";
+  const types = results ? [] : index.datasets.find(d => d.name === state.dataset)?.types ?? [];
+  $("dataset").hidden = results;
+  $("back").hidden = $("run").hidden = !results;
+  $("repeat").hidden = !(run?.repeats > 1);
+  $("evaluator").hidden = evaluators(run).length < 2;
+  $("type").hidden = types.length < 2;
+  if (results) {
+    fill($("run"), byDataset().map(([group, runs]) =>
+      ({ group, items: runs.map(r => [r.run, `${r.pipeline} / ${r.name}`]) })), run.run);
+    fill($("repeat"), Array.from({ length: run.repeats }, (_, i) => [i + 1, `Repeat ${i + 1}`]), state.repeat ?? 1);
+    fill($("evaluator"), evaluators(run).map(e => [e, `Scored by ${e}`]), currentEvaluator());
+  } else {
+    fill($("dataset"), index.datasets.map(d => [d.name, d.name]), state.dataset);
+    fill($("type"), [["", "All question types"], ...types.map(t => [t, TYPE[t] ?? t])], state.type);
+  }
+  if (document.activeElement !== $("search")) $("search").value = state.search ?? "";
+
+  const key = JSON.stringify(listParams());
+  if (key !== listKey) {
+    loadList(key);
+    return;
+  }
+  const at = position();
+  if (at != null && (state.id !== before.id || state.open !== before.open)) reveal(at);
+  drawRows();
+  if (state.id != null) loadDetail();
+}
+
+// --- Runs
+
+const percent = x => x == null ? "" : (100 * x).toFixed(1) + "%";
+const seconds = x => x == null ? "" : x.toFixed(1) + " s";
+const capital = text => text[0].toUpperCase() + text.slice(1);
+
+function renderRuns() {
+  if (!index.runs.length) {
+    $("runs").replaceChildren(el("p", { className: "empty", textContent: "No runs" }));
+    return;
+  }
+  const head = ["Pipeline", "Run", "Score", "Questions", "Failed", "Time per question", "Cost", "Started"];
+  $("runs").replaceChildren(el("table", {},
+    el("thead", {}, el("tr", {}, ...head.map((h, i) => el("th", { textContent: h, className: i > 2 ? "num" : "" })))),
+    ...byDataset().map(([name, runs]) => el("tbody", {},
+      el("tr", {}, el("th", { colSpan: head.length, textContent: name })), ...runs.map(runRow)))));
+}
+
+function runRow(r) {
+  const scores = Object.entries(r.scores).map(([name, score]) => el("div", { className: "score" },
+    el("span", { className: "muted", textContent: name }), el("span", { textContent: percent(score) })));
+  const num = text => el("td", { className: "num", textContent: text });
+  const date = r.created_at && new Date(r.created_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const row = el("tr", { onclick: e => { if (!e.target.closest("a")) location.hash = runLink(r); } },
+    el("td", { textContent: r.pipeline }),
+    el("td", {}, el("a", { href: runLink(r), textContent: r.name })),
+    el("td", {}, ...(scores.length ? scores : [el("span", { className: "muted", textContent: capital(r.status) })])),
+    num(r.done < r.questions ? `${r.done} of ${r.questions}` : r.questions),
+    num(r.failed), num(seconds(r.latency_s)), num(r.cost_usd == null ? "" : "$" + r.cost_usd.toFixed(2)), num(date));
+  row.dataset.run = r.run;
+  return row;
+}
+
+// --- Question list: only the rows on screen exist, and pages load as they are reached
+
+async function loadList(key, keepScroll = false) {
+  listKey = key;
+  const version = ++listVersion, params = listParams();
+  let first;
+  try {
+    first = await get("questions", { ...params, limit: PAGE, at: state.id });
+  } catch (error) {
+    if (version !== listVersion) return;
+    listKey = "";
+    pages = new Map(); total = 0;
+    $("filters").replaceChildren();
+    clearDetail();
+    drawRows(error.message);
+    return;
+  }
+  if (version !== listVersion) return;
+  pages = new Map([[0, first.rows]]);
+  total = first.total;
+  drawFilters(first.counts, params.show);
+  $("rows").style.height = total * ROW + "px";
+  if (!keepScroll) $("list").scrollTop = first.at == null ? 0 : first.at * ROW - $("list").clientHeight / 2 + ROW / 2;
+  drawRows();
+  if (first.at != null) loadDetail();
+  else if (first.rows.length) go({ id: first.rows[0][0] }, true);
+  else clearDetail();
+}
+
+function drawFilters(counts, show) {
+  const keys = state.run ? ["all", "correct", "wrong", "failed", "unscored", "pending"] : ["video", "all"];
+  $("filters").replaceChildren(...keys
+    .filter(k => counts[k] || k === show || k === "all" || k === "video")
+    .map(k => {
+      const button = el("button", { textContent: `${LABEL[k]} ${(counts[k] ?? 0).toLocaleString("en")}`, onclick: () => go({ show: k }) });
+      button.setAttribute("aria-pressed", String(k === show));
+      return button;
+    }));
+}
+
+function rowAt(i) {
+  const n = Math.floor(i / PAGE);
+  if (!pages.has(n)) {
+    pages.set(n, null);
+    const version = listVersion;
+    get("questions", { ...listParams(), offset: n * PAGE, limit: PAGE }).then(data => {
+      if (version !== listVersion) return;
+      pages.set(n, data.rows);
+      drawRows();
+    }).catch(() => { if (version === listVersion) pages.delete(n); });
+  }
+  return pages.get(n)?.[i - n * PAGE];
+}
+
+/** Where the open question is in the list, if that part of the list is loaded. */
+function position() {
+  for (const [n, rows] of pages) {
+    const i = rows?.findIndex(r => String(r[0]) === state.id) ?? -1;
+    if (i >= 0) return n * PAGE + i;
+  }
+  return null;
+}
+
+function reveal(i) {
+  const list = $("list"), top = i * ROW;
+  if (top < list.scrollTop) list.scrollTop = top;
+  else if (top + ROW > list.scrollTop + list.clientHeight) list.scrollTop = top + ROW - list.clientHeight;
+}
+
+function drawRows(message = "No questions") {
+  const at = position();
+  $("position").textContent = !total ? "" : at == null ? `Question ${state.id ?? ""}`
+    : `${(at + 1).toLocaleString("en")} of ${total.toLocaleString("en")}`;
+  $("previous").disabled = !total || at === 0;
+  $("next").disabled = !total || at === total - 1;
+  if (!total) {
+    $("rows").style.height = "";
+    $("rows").replaceChildren(el("p", { className: "empty", textContent: message }));
+    return;
+  }
+  const list = $("list"), focused = document.activeElement?.classList.contains("row");
+  const from = Math.max(0, Math.floor(list.scrollTop / ROW) - 5);
+  const to = Math.min(total, Math.ceil((list.scrollTop + list.clientHeight) / ROW) + 5);
+  const nodes = [];
+  for (let i = from; i < to; i++) {
+    const row = rowAt(i);
+    if (!row) continue;
+    const [id, question, mark] = row, active = i === at;
+    const node = el("button", { className: "row" + (active ? " active" : ""), onclick: () => go({ id, open: narrow() ? 1 : null }) },
+      el("span", { className: "id", textContent: id }),
+      el("span", { className: "q", textContent: question }),
+      SYMBOL[mark] && el("span", { className: mark, textContent: SYMBOL[mark], title: LABEL[mark] }));
+    node.style.top = i * ROW + "px";
+    nodes.push(node);
+  }
+  $("rows").replaceChildren(...nodes);
+  if (focused) $("rows").querySelector(".active")?.focus({ preventScroll: true });
+}
+
+async function move(step) {
+  const version = listVersion, from = state.id;
+  const at = position() ?? (await get("questions", { ...listParams(), limit: 0, at: state.id })).at;
+  if (at == null) return;
+  const next = at + step;
+  if (next < 0 || next >= total) return;
+  const row = rowAt(next) ?? (await get("questions", { ...listParams(), offset: next, limit: 1 })).rows[0];
+  if (!row || version !== listVersion || from !== state.id) return;
+  reveal(next);
+  go({ id: row[0] }, true);
+}
+
+// --- One question
+
+let videoTimer, shownKey = "", shownData = "", shownId = "";
+
+function setVideo(path, available) {
+  const video = $("video");
+  const src = available ? "/video/" + path.split("/").map(encodeURIComponent).join("/") : "";
+  if (video.dataset.src === src) return;
+  video.dataset.src = src;
+  video.hidden = !available;
+  $("no-video").hidden = available;
+  $("no-video").textContent = path ? "Video not downloaded" : "";
+  video.pause();
+  clearTimeout(videoTimer);
+  // Wait a moment, so holding an arrow key doesn't start loading every video on the way.
+  videoTimer = setTimeout(() => {
+    if (src) video.src = src; else video.removeAttribute("src");
+    video.load();
+  }, 120);
+}
+
+function clearDetail(message = "") {
+  detailVersion++;
+  shownKey = shownData = shownId = "";
+  setVideo("", false);
+  delete $("video").dataset.src;  // so the next question always sets it again
+  $("no-video").hidden = true;
+  $("under").replaceChildren();
+  $("info").replaceChildren(message && el("p", { className: "muted", textContent: message }));
+}
+
+async function loadDetail() {
+  const params = { benchmark: benchmark(), id: state.id, run: state.run, repeat: state.repeat };
+  const key = JSON.stringify([params, currentEvaluator()]);
+  if (key === shownKey) return;
+  shownKey = key;
+  const version = ++detailVersion;
+  try {
+    const q = await get("question", params);
+    if (version !== detailVersion) return;
+    const data = key + JSON.stringify(q);
+    if (data === shownData) return;
+    shownData = data;
+    setVideo(q.video, q.has_video);
+    $("under").replaceChildren(...renderUnder(q));
+    $("info").replaceChildren(...renderInfo(q));
+    const id = params.benchmark + " " + q.id;
+    if (id !== shownId) $("scroll").scrollTop = 0;
+    shownId = id;
+  } catch (error) {
+    if (version === detailVersion) clearDetail(error.message);
+  }
+}
+
+const letter = i => String.fromCharCode(65 + i);
+const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
+const runName = r => `${r.run.split("/")[0]} / ${r.run.split("/").slice(2).join("/")}` + (r.repeats > 1 ? ` / ${r.repeat}` : "");
+const noAnswer = r => capital(r.status.replace("_", " "));
+
+function fields(rows) {
+  return el("dl", {}, ...rows.flatMap(([name, value, className = ""]) =>
+    [el("dt", { textContent: name }), el("dd", { textContent: value, className })]));
+}
+
+function fold(title, text, open) {
+  return el("details", { open }, el("summary", { textContent: title }), el("pre", { textContent: text }));
+}
+
+function scoreMark(r) {
+  if (r.status !== "ok") return "failed";
+  const score = (r.scores.find(s => s.evaluator === currentEvaluator()) ?? r.scores.at(-1))?.score;
+  return score == null ? "" : score >= 1 ? "correct" : "wrong";
+}
+
+function renderInfo(q) {
+  const r = q.result, answered = r?.status === "ok";
+  const parts = [el("h1", { textContent: q.question })];
+  if (q.options) {
+    parts.push(el("ol", {}, ...q.options.map((text, i) => {
+      const right = q.answer === i, picked = answered && r.prediction === i;
+      return el("li", { className: right ? "correct" : picked && q.answer != null ? "wrong" : "" },
+        el("span", { textContent: letter(i) }), el("span", { textContent: text }),
+        el("span", { textContent: right && picked ? "Correct, predicted" : right ? "Correct" : picked ? "Predicted" : "" }));
+    })));
+    if (q.answer == null) parts.push(el("p", { className: "muted", textContent: "The correct answer isn't published" }));
+  } else {
+    const rows = [["Correct answer", q.answer == null ? "Not published" : [].concat(q.answer).join(" / ")]];
+    if (answered) rows.push(["Predicted", String(r.prediction), scoreMark(r)]);
+    parts.push(fields(rows));
+  }
+  if (!state.run) {
+    const rows = [["ID", q.id], ["Original ID", q.original_id], ["Video", q.video]];
+    for (const [k, v] of Object.entries(q.meta ?? {})) if (v != null) rows.push([capital(k.replaceAll("_", " ")), String(v)]);
+    parts.push(fields(rows));
+  } else if (!r) {
+    parts.push(el("p", { className: "muted", textContent: "Not run yet" }));
+  } else {
+    parts.push(...renderResult(q, r));
+  }
+  return parts;
+}
+
+function renderResult(q, r) {
+  const parts = [], rows = [];
+  if (r.status !== "ok") rows.push(["Predicted", noAnswer(r), "failed"]);
+  for (const s of r.scores) if (s.reason) rows.push([s.evaluator.split("@")[0], s.reason]);
+  if (r.latency_s != null) rows.push(["Time", seconds(r.latency_s)]);
+  if (r.tokens) rows.push(["Tokens", `${r.tokens.input.toLocaleString("en")} in, ${r.tokens.output.toLocaleString("en")} out`]);
+  if (rows.length) parts.push(fields(rows));
+  if (r.raw_output && r.raw_output.trim() !== String(r.prediction).trim()) parts.push(fold("Output", r.raw_output, true));
+  if (r.error) parts.push(fold("Error", r.error, true));
+  if (r.has_log) {
+    const log = fold("Log", "", false);
+    log.addEventListener("toggle", async () => {
+      const pre = log.querySelector("pre");
+      if (!log.open || pre.textContent) return;
+      pre.textContent = "Loading";
+      pre.textContent = await get("log", { run: r.run, repeat: r.repeat, id: q.id }).catch(e => e.message);
+    });
+    parts.push(log);
+  }
+  return parts;
+}
+
+function renderUnder(q) {
+  const parts = [], frames = q.result?.frames;
+  if (frames?.length && q.has_video) {
+    parts.push(el("div", {}, el("h2", { textContent: "Frames used" }), el("div", { className: "frames" },
+      ...frames.map(t => el("button", { textContent: clock(t), onclick: () => { $("video").currentTime = t; } })))));
+  }
+  if (q.others.length) {
+    parts.push(el("div", {}, el("h2", { textContent: "Other runs" }), ...q.others.map(r => {
+      const mark = scoreMark(r);
+      const answer = r.status !== "ok" ? noAnswer(r) : q.options ? letter(r.prediction) : String(r.prediction);
+      return el("button", {
+        className: "other",
+        onclick: () => go({ run: r.run, repeat: r.repeats > 1 ? r.repeat : null, evaluator: null, show: null, search: null }),
+      }, el("span", { textContent: runName(r) }), el("span", { textContent: answer }),
+        el("span", { className: mark, textContent: SYMBOL[mark] ?? "", title: LABEL[mark] ?? "" }));
+    })));
+  }
+  return parts;
+}
+
+// --- Events
+
+$("dataset").onchange = e => go({ dataset: e.target.value, type: null, show: null, search: null, id: null });
+$("run").onchange = e => {
+  const same = index.runs.find(r => r.run === e.target.value)?.benchmark === benchmark();
+  go({ run: e.target.value, repeat: null, evaluator: null, show: null, ...(same ? {} : { search: null, id: null }) });
+};
+$("repeat").onchange = e => go({ repeat: e.target.value });
+$("evaluator").onchange = e => go({ evaluator: e.target.value });
+$("type").onchange = e => go({ type: e.target.value });
+let searchTimer;
+$("search").oninput = e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => go({ search: e.target.value }, true), 150);
+};
+$("previous").onclick = () => move(-1);
+$("next").onclick = () => move(1);
+$("to-list").onclick = () => go({ open: null });
+$("video").onerror = () => {
+  if (!$("video").dataset.src) return;
+  $("video").hidden = true;
+  $("no-video").hidden = false;
+  $("no-video").textContent = "This video can't be played";
+};
+let drawing = false;
+const redraw = () => {
+  if (drawing) return;
+  drawing = true;
+  requestAnimationFrame(() => { drawing = false; if (!$("browser").hidden && pages.size) drawRows(); });
+};
+$("list").addEventListener("scroll", redraw, { passive: true });
+addEventListener("resize", redraw);
+addEventListener("popstate", render);
+addEventListener("keydown", e => {
+  if ($("browser").hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches("input, select, video, summary, pre")) return;
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (step) { e.preventDefault(); move(step); }
+});
+
+// Follow runs that are still going.
+async function refresh() {
+  const before = JSON.stringify(index);
+  index = await get("index");
+  if (JSON.stringify(index) === before) return;
+  const key = listKey;
+  shownKey = "";
+  render();
+  if (state.run && key === listKey) loadList(key, true);
+}
+setInterval(() => {
+  if (!document.hidden && state.tab === "results" && index.runs.some(r => r.status === "running")) refresh().catch(() => {});
+}, 5000);
+
+get("index").then(data => { index = data; render(); })
+  .catch(error => { $("runs").hidden = false; $("runs").textContent = error.message; });
+</script>
+</body>
+</html>

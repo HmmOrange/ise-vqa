@@ -25,16 +25,21 @@ What the adapter does besides calling upstream:
   base_url instead, with its api_key, model name and extra_body; the request upstream
   builds (prompts, images, max_tokens, temperature) is not changed.
   ! The paper uses GPT-4o; with any other profile the results are a variant, not a
-    reproduction. The project owner asked for this (or-deepseek-1214), see configs/pipelines/lvnet.yaml.
+    reproduction. The project owner asked for this (or-glm-5.3-flash), see configs/pipelines/lvnet.yaml.
 - GPU memory: upstream runs every stage as a separate process; here they share one, so the
   adapter frees the GPU memory after each stage. The computation is not changed.
 - Tokens: read from each response's `usage`, summed per question. If `usage` has a `cost`
   (OpenRouter), it is logged per call for resources.csv.
 - Keywords: upstream ships the per-question keywords for EgoSchema only
   (keywords/Keyword_500questions.jsonl, Keyword_4531questions.json, made with GPT-4).
+  Those of other benchmarks are made beforehand with make_keywords.py (`keywords_files`).
   Questions without keywords fail with an error (upstream would skip them silently).
 - The answer: LLM_stage asks for JSON {"selection": <option number>, "reasons": ...};
   the "selection" number is the prediction. Anything else is unparsed.
+
+The same adapter runs pipelines/lvnet_oe, our variant of LVNet that accepts open-ended questions
+(configs/pipelines/lvnet_oe.yaml). There LLM_stage asks for {"answer": <text>, "reasons": ...}, and
+the "answer" text is the prediction. Upstream's LVNet refuses open-ended questions.
 
 Notes from upstream that stay as they are:
 - run_gpt retries a failed request forever, waiting 60 s between tries. If the model
@@ -49,6 +54,7 @@ params (configs/pipelines/lvnet.yaml):
   num_kf:        captions per question (upstream: 12)
   vlm_temp:      captioning temperature (upstream create_caption.sh: 0)
   llm_temp:      answering temperature (upstream eval_ES.sh: 0.0)
+  keywords_files: more keyword files, relative to this folder (default: none)
   ffmpeg, ffprobe: commands (default: ffmpeg, ffprobe)
 models:
   llm: OpenAI-compatible profile used for every model call (upstream: gpt-4o)
@@ -71,6 +77,8 @@ import adapter_kit as kit
 OPENAI_URL = "https://api.openai.com/v1"
 NUM_OPTIONS = 5  # upstream reads 'option 0' .. 'option 4'
 SELECTION = re.compile(r'"selection"\s*:\s*"?\s*(\d+)')
+
+ANSWER = re.compile(r'"answer"\s*:\s*(?:("(?:[^"\\]|\\.)*")|(-?\d+(?:\.\d+)?))')
 
 
 class LVNetAdapter(kit.Adapter):
@@ -120,11 +128,14 @@ class LVNetAdapter(kit.Adapter):
 
     def answer(self, question):
         options = question.get("options") or []
-        if len(options) != NUM_OPTIONS:
+        open_ended = question["type"] == "open_ended"
+        if open_ended and not hasattr(self.llm_stage, "_OPEN_ENDED_TEMPLATE"):
+            raise ValueError("LVNet answers multiple-choice questions only; use the lvnet_oe pipeline")
+        if not open_ended and len(options) != NUM_OPTIONS:
             raise ValueError("LVNet handles exactly %d options; this question has %d" % (NUM_OPTIONS, len(options)))
         q_uid = str(question["original_id"])
         if q_uid not in self.keywords:
-            raise ValueError("No LVNet keywords for q_uid %s: upstream ships them for EgoSchema only" % q_uid)
+            raise ValueError("No LVNet keywords for q_uid %s: make them with make_keywords.py" % q_uid)
 
         meta = {}
         benchmark = os.path.dirname(question["video"]) or "videos"
@@ -192,19 +203,23 @@ class LVNetAdapter(kit.Adapter):
         meta["stage_peak_vram_gib"] = vram
         meta["keyframe_timeline"] = results[0].get("timeline")
         raw = results[0].get("answer")
-        return kit.Answer(raw_output=raw, prediction=_parse_selection(raw), tokens=self.usage.tokens(), meta=meta)
+        return kit.Answer(raw_output=raw, prediction=_parse_answer(raw) if open_ended else _parse_selection(raw),
+                          tokens=self.usage.tokens(), meta=meta)
 
     # ------------------------------------------------------------------ helpers
 
     def _abs(self, path):
         path = os.path.expanduser(str(path))
-        return path if os.path.isabs(path) else os.path.join(self.root, path)
+        return path if os.path.isabs(path) else os.path.normpath(os.path.join(self.root, path))
 
     def _load_keywords(self):
         keywords = {}
         for name in ("Keyword_500questions.jsonl", "Keyword_4531questions.json"):  # both are JSON lines
             for item in _read_jsonl(os.path.join(self.root, "keywords", name)):
                 keywords.setdefault(item["q_uid"], item["Activity"])
+        for name in self.job.params.get("keywords_files") or []:
+            for item in _read_jsonl(os.path.join(os.path.dirname(os.path.abspath(__file__)), name)):
+                keywords[item["q_uid"]] = item["Activity"]
         return keywords
 
     def _set_config(self, work, img_folder):
@@ -323,6 +338,19 @@ def _parse_selection(raw):
         return None
     match = SELECTION.search(raw)
     return int(match.group(1)) if match else None
+
+
+def _parse_answer(raw):
+    """The "answer" text of lvnet_oe's JSON reply; None if there isn't one."""
+    match = ANSWER.search(raw) if isinstance(raw, str) else None
+    if not match:
+        return None
+    if match.group(2):  # a bare number
+        return match.group(2)
+    try:
+        return json.loads(match.group(1), strict=False).strip() or None
+    except ValueError:
+        return None
 
 
 def _read_jsonl(path):
