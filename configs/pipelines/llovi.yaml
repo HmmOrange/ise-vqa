@@ -1,0 +1,27 @@
+# LLoVi (Zhang et al., EMNLP 2024), pipelines/llovi. Setup: adapters/llovi/README.md.
+#
+# MODEL CHANGE, asked for by the project owner (2026-12-29): the LLM is or-qwen3.6-35b-a3b
+# (Qwen3.6 35B-A3B on OpenRouter) instead of upstream's gpt-3.5-turbo-0613 (util.py default).
+# CAPTION CHANGE on NExT-QA, asked for by the project owner (2026-12-29): captions from
+# LLaVA-1.6-vicuna-7B at 1 fps (scripts/captioner/caption_llava_next.py) instead of
+# upstream's LLaVA-1.5-13B file (data/nextqa/llava1.5_fps1.json), the same captions VideoTree gets.
+# Results are an LLoVi variant, not a reproduction of the paper's numbers.
+adapter: llovi
+models:
+  llm: or-qwen3.6-35b-a3b    # upstream: gpt-3.5-turbo-0613 (EgoSchema), gpt-4-1106-preview (NExT-QA README)
+params:
+  benchmarks:
+    egoschema:               # upstream README "EgoSchema / standard" command; util.py defaults
+      data_path: data/egoschema/lavila_subset.json   # LaViLa captions, 1 fps (pipelines/llovi/data)
+      duration_path: data/egoschema/duration.json
+      prompt_type: qa_standard
+      caption_every: 1
+      fps: 1.0
+      temperature: 0.0
+    nextqa:                  # upstream README "NeXT-QA" command
+      data_path: data/captions/nextqa/llava-v1.6-vicuna-7b_fps1.json   # repo data/ (upstream: data/nextqa/llava1.5_fps1.json)
+      duration_path: data/nextqa/durations.json
+      prompt_type: qa_next
+      caption_every: 2
+      fps: 1.0
+      temperature: 0.0

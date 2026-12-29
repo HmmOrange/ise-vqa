@@ -54,7 +54,7 @@ nav a[aria-current] { color: var(--text); border-color: var(--accent); }
 #runs .score { display: flex; justify-content: space-between; gap: 20px; white-space: nowrap; }
 
 /* Question list */
-#browser { flex: 1; min-height: 0; display: grid; grid-template-columns: 370px minmax(0, 1fr); }
+#browser { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
 #side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
 #controls { display: grid; gap: 8px; padding: 12px 16px 0; border-bottom: 1px solid var(--line); }
 #controls select, #controls input {
@@ -87,13 +87,13 @@ nav a[aria-current] { color: var(--text); border-color: var(--accent); }
 #bar button:not(:disabled):hover { color: var(--accent); }
 #to-list { display: none; }
 #scroll { flex: 1; overflow-y: auto; container-type: inline-size; }
-#columns { padding: 20px 24px 48px; display: grid; gap: 24px 32px; max-width: 1500px; }
+#columns { padding: 20px 24px 48px; display: grid; gap: 24px 28px; max-width: 1800px; }
 #columns > * { min-width: 0; }
 @container (min-width: 860px) {
-  #columns { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
+  #columns { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; }
   #media { position: sticky; top: 20px; }
 }
-#video, #no-video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 65vh; background: #000; }
+#video, #no-video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 75vh; background: #000; }
 #no-video { display: grid; place-items: center; color: #b5b5b5; }
 h1 { font-size: 18px; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; }
 h2 { font-size: 15px; font-weight: 600; }

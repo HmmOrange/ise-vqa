@@ -1,0 +1,80 @@
+{"q_uid": "Q001", "Activity": ["drives bus", "crosses waiting vehicles"]}
+{"q_uid": "Q002", "Activity": ["drive first blue bus", "drive second blue bus", "motorbikes do not cross intersection", "drive pair of blue buses", "motorbikes cross intersection", "drive two blue buses side by side"]}
+{"q_uid": "Q003", "Activity": ["light is green", "goes straight", "runs the red light", "stops and waits", "turns right", "reaching the stop line", "makes a U-turn", "stop and wait", "wait for the red light"]}
+{"q_uid": "Q004", "Activity": ["7 cars wait at red light", "5 cars wait at red light", "4 cars wait at red light", "3 cars wait at red light", "6 cars wait at red light", "count cars stopped at red light", "wait near camera"]}
+{"q_uid": "Q005", "Activity": ["turn right at the intersection", "turn left at the intersection", "make a U-turn at the intersection", "stop in the middle of the intersection", "go straight through the intersection"]}
+{"q_uid": "Q006", "Activity": ["turns around", "goes back the other way", "stops", "waits in line of vehicles", "backs up", "exits line of motorcycles", "turns right", "enters adjacent side road", "overtakes motorcycles", "goes straight through intersection", "moves into middle", "joins line of motorcycles"]}
+{"q_uid": "Q007", "Activity": ["SPX truck to the right", "SPX truck in front", "SPX truck not in queue", "SPX truck behind SUV", "SPX truck to the left", "judge truck position", "wait in queue"]}
+{"q_uid": "Q008", "Activity": ["travel ahead of the van", "drive through the intersection"]}
+{"q_uid": "Q009", "Activity": ["pass through the intersection"]}
+{"q_uid": "Q010", "Activity": ["make a U-turn", "back onto the old road", "turn left", "driver's perspective", "go straight", "stop", "not pass through intersection", "turn right", "green bus go straight", "green bus turn left", "green bus turn right", "green bus make U-turn", "pass through the intersection"]}
+{"q_uid": "Q011", "Activity": ["After the blue and white bus", "yellow car does not enter intersection", "Before the blue and white bus", "blue and white bus does not enter", "same time as blue and white bus", "yellow car enters before or after bus"]}
+{"q_uid": "Q012", "Activity": ["count five stopped cars", "count four stopped cars", "count two stopped cars", "count three stopped cars", "count six stopped cars", "stop white cars at red light", "wait near the camera"]}
+{"q_uid": "Q013", "Activity": ["turn left into side road", "stop before bridge entrance ramp", "go straight along road to bridge", "turn right into side road", "turn around and go opposite way", "continue going straight or turn into side road"]}
+{"q_uid": "Q014", "Activity": ["4 buses and coaches appear", "7 buses and coaches appear", "6 buses and coaches appear", "5 buses and coaches appear", "3 buses and coaches appear", "count buses and coaches"]}
+{"q_uid": "Q015", "Activity": ["does not cross the stop line", "begins to cross the stop line", "does not turn onto the bridge", "goes straight", "turn onto the bridge"]}
+{"q_uid": "Q016", "Activity": ["pass through intersection", "carry fuel", "lift with crane", "collect garbage", "haul enclosed cargo", "mix concrete", "identify vehicle type"]}
+{"q_uid": "Q017", "Activity": ["ride motorcycles wearing teal shirts"]}
+{"q_uid": "Q018", "Activity": ["position behind the SUV", "position in front of the truck", "position behind the bus", "position in front of the taxi", "position behind the taxi", "position in front of the bus", "position behind the truck", "position in front of the SUV", "determine the scooter's position", "pass through the intersection"]}
+{"q_uid": "Q019", "Activity": ["cars turn right"]}
+{"q_uid": "Q020", "Activity": ["blue bus near camera stops"]}
+{"q_uid": "Q021", "Activity": ["one car stopped waiting", "counts stopped cars waiting"]}
+{"q_uid": "Q022", "Activity": ["carry cargo in open bed", "drive tractor head only", "haul enclosed cargo box", "haul round tank body", "haul tarp-covered cargo box", "ask about last truck's cargo box"]}
+{"q_uid": "Q023", "Activity": ["starts empty", "becomes crowded gradually", "no group leaves", "starts crowded", "all leave", "stays empty until end", "stays the same", "almost no vehicles leave", "almost no vehicles arrive", "first group leaves", "waiting area becomes sparse", "more motorcycles arrive", "form new crowded line", "shifts to other side", "completely disperses", "asks how line changes", "triangular traffic island mentioned"]}
+{"q_uid": "Q024", "Activity": ["departed", "crosses the line", "crosses line at beginning of video", "waiting", "remains stationary before line", "waits until end of video", "turned right", "enters the side road", "avoids crossing the line", "made a U-turn", "leaves in opposite direction", "turns in middle of video", "crosses line at end of video", "waiting before stop line", "near camera at beginning", "continue waiting or start moving"]}
+{"q_uid": "Q025", "Activity": ["stopped", "waited in the area closest to the camera"]}
+{"q_uid": "Q026", "Activity": ["turn left at intersection", "turn right at intersection", "go straight through intersection", "make a U-turn", "stop and not continue", "green bus arrives later"]}
+{"q_uid": "Q027", "Activity": ["counts three waves", "counts four waves", "counts two waves", "counts five waves", "counts one wave", "asks how many waves", "stop motorbikes", "wait motorbikes", "pass through intersection"]}
+{"q_uid": "Q028", "Activity": ["turn from the side road", "drive onto the bridge"]}
+{"q_uid": "Q029", "Activity": ["remain stationary", "start moving forward", "move backward", "turn right out of the queue", "turn around and leave"]}
+{"q_uid": "Q030", "Activity": ["enter the branch with the crosswalk closest to the camera", "go up the overpass", "stop in the middle of the intersection until the end", "turn around back to original road branch", "enter the road branch on the right side of the frame", "enter the same road branch as the green bus", "enter the same branch as the two blue buses"]}
+{"q_uid": "Q031", "Activity": ["digs earth", "moves soil", "lifts heavy loads", "hoists materials", "lifts pallets", "moves loads", "pushes dirt", "levels ground", "compacts asphalt", "flattens road surfaces", "transports machine through intersection"]}
+{"q_uid": "Q032", "Activity": ["holds blue umbrella", "crosses crosswalk", "holds white umbrella", "holds black umbrella", "holds red umbrella", "holds purple umbrella", "holds umbrella"]}
+{"q_uid": "Q033", "Activity": ["cross-cut through the intersection", "walk on foot", "cross using the crosswalk", "stand waiting at the corner", "walk along the sidewalk", "show no pedestrians walking", "go on foot"]}
+{"q_uid": "Q034", "Activity": ["stop and line up waiting"]}
+{"q_uid": "Q035", "Activity": ["travels in same flow", "passes under the bridge", "stops under the bridge", "follows neither traffic flow", "turns into side road", "like previous green bus", "goes up onto bridge", "travels in different flow", "makes U-turn under bridge", "travels same flow as red-and-white bus", "turns into side road near camera"]}
+{"q_uid": "Q036", "Activity": ["drives the vehicle", "sits as passenger", "determine people count", "counts vehicle occupants"]}
+{"q_uid": "Q037", "Activity": ["go up the bridge", "go perpendicular direction", "go opposite direction", "cross from tree branch", "cross bridge pier branch", "stand still in waiting line", "stay until video end", "go same direction", "cross from bridge pier branch", "go to tree branch", "go right after brown bus", "appear last", "travel same direction", "travel opposite direction"]}
+{"q_uid": "Q038", "Activity": ["remained in the queue until end", "black SUV passed through the intersection", "passed through the intersection", "white vehicles arrived later", "pulled over to the roadside", "parked", "moved up to take its place", "no vehicle passed through the intersection", "turned around and left", "its spot remained empty", "remain in the queue", "pass through the intersection", "another vehicle arrive to take its place"]}
+{"q_uid": "Q039", "Activity": ["count six vehicles", "count five vehicles", "count eight vehicles", "count seven vehicles", "count four vehicles", "count blue buses entering intersection", "count coaches entering intersection", "count minibuses entering intersection"]}
+{"q_uid": "Q040", "Activity": ["green bus passes through", "arrives first", "stop and wait", "stops", "arrives later", "green bus passing through the intersection", "stop and wait for the red light"]}
+{"q_uid": "Q041", "Activity": ["teal car with green roof waited longer", "waited in observable portion", "two teal cars waited equal time", "neither teal car stopped", "neither car waited", "teal car with white roof waited longer", "only green roof car stopped", "green roof car waited", "compares which teal car waited longer", "stopped with green roof", "stopped with white roof"]}
+{"q_uid": "Q042", "Activity": ["go straight", "remain stopped in the waiting line", "turn right", "make a U-turn", "turn left", "wait longer in the line", "turn left after leaving"]}
+{"q_uid": "Q043", "Activity": ["turns left", "travels as green bus", "turns right", "is white bus with green light", "does not turn", "goes straight as green bus", "waits longer", "turns left or right"]}
+{"q_uid": "Q044", "Activity": ["turn on turn signals", "warn with signals", "turn on right turn signal", "turn on left turn signal", "does not turn signal", "hug the curb", "turn on turn signal", "approach the intersection"]}
+{"q_uid": "Q045", "Activity": ["appear in the video"]}
+{"q_uid": "Q046", "Activity": ["stop next to line of waiting cars", "avoid crossing the intersection", "go around behind waiting cars", "avoid passing in front of head of line", "weave between cars in waiting line", "split in two", "half weave between the cars", "half go around behind the line", "pass across in front of head of line", "avoid weaving between the cars", "cross the intersection", "pass in front of waiting cars", "weave between cars in line"]}
+{"q_uid": "Q047", "Activity": ["Seven people", "Four people", "Five people", "Eight people", "Six people", "pedestrians cross the crosswalk area"]}
+{"q_uid": "Q048", "Activity": ["Four vehicles", "Seven vehicles", "Six vehicles", "Five vehicles", "Three vehicles", "count buses and large coaches"]}
+{"q_uid": "Q049", "Activity": ["moves into the queue", "stops and waits", "continues through the intersection", "slows down entering the queue", "turns right without stopping", "never goes through intersection", "goes straight through intersection", "without stopping", "turns around", "not going through intersection", "going through intersection", "pass through without stopping"]}
+{"q_uid": "Q050", "Activity": ["cut diagonally across intersection", "cross outside crosswalk lines", "stop at street corner", "not cross the road", "cut diagonally outside lines", "follow crosswalk lines", "cross at intersection edge"]}
+{"q_uid": "Q051", "Activity": ["travel perpendicular to cars", "head toward the camera", "travel opposite to cars", "travel same direction as cars", "one bike follows cars", "one bike faces cars", "stay stationary in lane", "ride in car lane"]}
+{"q_uid": "Q052", "Activity": ["goes straight at intersection", "stops at intersection", "makes a U-turn", "turns right at intersection", "turns left at intersection", "asks white bus direction", "passes through intersection"]}
+{"q_uid": "Q053", "Activity": ["go straight through the intersection"]}
+{"q_uid": "Q054", "Activity": ["no vehicles appear", "two vehicles with lights appear", "four vehicles with lights appear", "one vehicle with lights appears", "three vehicles with lights appear", "count emergency vehicles cutting traffic line"]}
+{"q_uid": "Q055", "Activity": ["turn right", "turn left", "make a U-turn", "stop the car", "go straight", "go straight through intersection", "turn left through intersection", "turn right through intersection"]}
+{"q_uid": "Q056", "Activity": ["4", "7", "3", "5", "6", "passenger cars pass the crosswalk near the camera"]}
+{"q_uid": "Q057", "Activity": ["no activity identified", "count pedestrians walking on crosswalk", "walk on the right side"]}
+{"q_uid": "Q058", "Activity": ["trucks move from right to left"]}
+{"q_uid": "Q059", "Activity": ["stops the bus"]}
+{"q_uid": "Q060", "Activity": ["carrying bulky cargo", "riding motorcycles", "taller than the rider's head"]}
+{"q_uid": "Q061", "Activity": ["buses appear in the video"]}
+{"q_uid": "Q062", "Activity": ["turn back to the sidewalk", "go around outside the crosswalk", "cut across the line of cars", "run quickly in front of the car", "stop"]}
+{"q_uid": "Q063", "Activity": ["pass through the line"]}
+{"q_uid": "Q064", "Activity": ["violate the regulations", "cross the intersection", "follow the crosswalk"]}
+{"q_uid": "Q065", "Activity": ["asks about bus color"]}
+{"q_uid": "Q066", "Activity": ["buses travel from right to left"]}
+{"q_uid": "Q067", "Activity": ["turn right through the side road", "turn right near the camera"]}
+{"q_uid": "Q068", "Activity": ["cars turn left"]}
+{"q_uid": "Q069", "Activity": ["4 buses travel from left to right", "6 buses travel from left to right", "5 buses travel from left to right", "7 buses travel from left to right", "3 buses travel from left to right", "How many buses travel from left to right in the frame?"]}
+{"q_uid": "Q070", "Activity": ["How many red cars pass through the intersection?"]}
+{"q_uid": "Q071", "Activity": ["enter the queue", "wait near the camera"]}
+{"q_uid": "Q072", "Activity": ["turn around"]}
+{"q_uid": "Q073", "Activity": ["5", "2", "3", "1", "4", "How many bicycles enter the line of vehicles waiting near the camera?"]}
+{"q_uid": "Q074", "Activity": ["deliver packages with brand", "pass through red and white intersection", "carry cargo box labeled brand"]}
+{"q_uid": "Q075", "Activity": ["buses driving away from camera"]}
+{"q_uid": "Q076", "Activity": ["cars cross over the solid yellow line"]}
+{"q_uid": "Q077", "Activity": ["cover road with dust and sand", "water plants", "wet small corner of road", "keep road surface dry", "make road slippery due to rain", "rain on road", "keep road surface not wet", "ask if rain makes road slippery"]}
+{"q_uid": "Q078", "Activity": ["count blue buses", "blue buses go up bridge"]}
+{"q_uid": "Q079", "Activity": ["pickup trucks pass through intersection"]}
+{"q_uid": "Q080", "Activity": ["stopped waiting before crosswalk"]}

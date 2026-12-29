@@ -1,0 +1,11 @@
+# Direct: the whole video and the question go to a video-capable model in one request
+# (adapters/direct). Our own baseline, not a published method. Setup: adapters/direct/README.md.
+#
+# The model is switched per run (or-glm-5.3-flash-video, or-qwen3.8-27b-video): the same
+# models and settings as the LVNet/VideoAgent runs, pinned to a provider that accepts video.
+adapter: direct
+models:
+  llm: or-glm-5.3-flash-video
+params:
+  max_video_mb: 18         # larger videos are re-encoded until they fit (see the adapter)
+  request_timeout_s: 600

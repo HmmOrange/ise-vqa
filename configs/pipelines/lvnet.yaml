@@ -13,4 +13,4 @@ params:
   num_kf: 12               # upstream scripts/create_caption.sh --num-kf 12, eval_ES.sh --per-vid-captions 12
   vlm_temp: 0              # upstream scripts/create_caption.sh --temp 0
   llm_temp: 0.0            # upstream scripts/eval_ES.sh --temperature 0.0
-  keywords_files: [keywords/traffic_mc.jsonl]   # besides EgoSchema's: adapters/lvnet/make_keywords.py
+  keywords_files: [keywords/traffic_mc.glm-5.3-flash.jsonl, keywords/nextqa.glm-5.3-flash.jsonl]   # besides EgoSchema's: adapters/lvnet/make_keywords.py

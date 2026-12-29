@@ -1,0 +1,31 @@
+# VideoTree (Wang et al., CVPR 2025), pipelines/videotree. Setup: adapters/videotree/README.md.
+# EgoSchema only: the released code has no NExT-QA pipeline (see the README).
+#
+# MODEL CHANGE, asked for by the project owner (2026-12-29): the LLM is or-qwen3.6-35b-a3b
+# (Qwen3.6 35B-A3B on OpenRouter) instead of upstream's gpt-4-1106 (scripts/*.sh).
+# LLM CLIENT: upstream get_model() fails with a TypeError (GPT() called with 3 arguments, takes 2);
+# the project owner allowed the adapter to build GPT(model, temperature) itself (2026-12-29).
+# Results are a VideoTree variant, not a reproduction of the paper's numbers.
+adapter: videotree
+models:
+  llm: or-qwen3.6-35b-a3b    # upstream: gpt-4-1106
+params:
+  benchmarks:
+    egoschema:
+      data_path: data/egoschema/lavila_subset.json   # LLoVi's LaViLa captions (pipelines/videotree/data), upstream util.py default
+      duration_path: data/egoschema/duration.json
+      frame_feat_path: cache/egoschema/features       # EVA-CLIP-8B, from adapters/videotree/prepare_features.py
+      breadth:                 # scripts/breath_expansion.sh; util.py defaults for the rest
+        prompt_type: cap_score
+        init_cluster_num: 8
+        max_cluster_num: 32
+        default_adpative_rate: 2
+        iter_threshold: 4
+        temperature: 0.0
+      depth:                   # depth_expansion.py __main__
+        num_subclusters: 4
+        num_subsubclusters: 4
+      qa:                      # scripts/egoschema_qa.sh
+        prompt_type: qa_standard
+        fewshot_example_path: data/egoschema/few_shot_6.json
+        temperature: 0.0

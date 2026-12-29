@@ -11,3 +11,11 @@
 	url = https://github.com/jongwoopark7978/LVNet
 	branch = open-ended
 	ignore = dirty
+[submodule "pipelines/llovi"]
+	path = pipelines/llovi
+	url = https://github.com/CeeZh/LLoVi
+	ignore = dirty
+[submodule "pipelines/videotree"]
+	path = pipelines/videotree
+	url = https://github.com/Ziyang412/VideoTree
+	ignore = dirty

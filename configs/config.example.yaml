@@ -22,6 +22,12 @@ environments:
     python: pipelines/lvnet/.venv/bin/python
   videoagent:           # conda env from pipelines/videoagent/environment.yaml
     launch: [conda, run, --no-capture-output, -n, videoagent, python]
+  llovi:                # Linux/WSL: uv venv from adapters/llovi/setup_env.sh
+    python: pipelines/llovi/.venv/bin/python
+  videotree:            # Linux/WSL: uv venv from adapters/videotree/setup_env.sh
+    python: pipelines/videotree/.venv/bin/python
+  direct:               # adapters/direct: standard library only, so the runner's own Python
+    python: .venv/bin/python
 
 # Model profiles, referred to by name from configs/pipelines/*.yaml and
 # configs/evaluators/*.yaml (or `--evaluator llm_judge@<profile>`).
@@ -40,6 +46,16 @@ models:
   openai:               # VideoAgent: embeddings (text-embedding-3-large), gpt-4, gpt-4v
     provider: openai
     api_key: "${OPENAI_API_KEY}"
+  or-qwen3.6-35b-a3b:   # LLoVi, VideoTree and the Qwen3.6 runs; CoreWeave is the only fp8 provider that sees video (2026-12-29)
+    provider: openrouter
+    base_url: https://openrouter.ai/api/v1
+    model: qwen/qwen3.6-35b-a3b
+    api_key: "${OPENROUTER_API_KEY}"
+    temperature: 0.0
+    extra_body:
+      provider: {order: [coreweave/fp8], quantizations: [fp8], allow_fallbacks: false}
+      reasoning: {enabled: false}
+      chat_template_kwargs: {enable_thinking: false}
   qwen_local:
     provider: openai_compatible
     base_url: "${QWEN_BASE_URL:-http://localhost:8000/v1}"
